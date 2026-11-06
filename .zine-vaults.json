@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "vaults": [
+    {
+      "id": "vault-local",
+      "name": "Local Vault",
+      "description": "Notes stored as markdown files in /vault.",
+      "createdAt": "Local",
+      "dir": "/Users/aayush/code_Projects/zine-ob/vault",
+      "icon": "folder"
+    },
+    {
+      "id": "vault-notes",
+      "name": "NOTES",
+      "description": "A new collection of life manuals.",
+      "createdAt": "2026-04-17",
+      "dir": "/Users/aayush/code_Projects/zine-ob/vaults/vault-notes",
+      "icon": "folder",
+      "isExternal": false
+    },
+    {
+      "id": "vault-maths-notes",
+      "name": "maths_notes",
+      "description": "Imported 2 markdown files",
+      "createdAt": "2026-04-17",
+      "dir": "/Users/aayush/code_Projects/zine-ob/vaults/vault-maths-notes",
+      "icon": "folder",
+      "isExternal": false
+    },
+    {
+      "id": "vault-notes-in-cs",
+      "name": "NOTES IN CS",
+      "description": "Imported 35 markdown files",
+      "createdAt": "2026-04-17",
+      "dir": "/Users/aayush/code_Projects/zine-ob/vaults/vault-notes-in-cs",
+      "icon": "folder",
+      "isExternal": false
+    },
+    {
+      "id": "vault-vault-overall",
+      "name": "vault-overall",
+      "description": "Recovered from vault-overall",
+      "createdAt": "2026-04-18",
+      "dir": "/Users/aayush/code_Projects/zine-ob/vaults/vault-overall",
+      "icon": "folder",
+      "isExternal": false
+    }
+  ]
+}

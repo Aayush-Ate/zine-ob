@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="zine_ob Z mark">
+  <rect width="512" height="512" rx="112" fill="#0f1115"/>
+  <path d="M132 132h250L180 380h214" fill="none" stroke="#f8f4e8" stroke-width="58" stroke-linecap="square" stroke-linejoin="round"/>
+  <path d="M132 132h250" stroke="#6968E3" stroke-width="18" stroke-linecap="square"/>
+</svg>

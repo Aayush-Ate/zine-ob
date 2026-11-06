@@ -1,0 +1,890 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,700;1,6..72,400;1,6..72,700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Space+Grotesk:wght@300..700&family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&display=swap");
+@import "tailwindcss";
+/* ADD THESE 3 LINES AT TOP */
+html,
+body,
+#root {
+    height: 100vh !important;
+    overflow: hidden !important;
+}
+
+@theme {
+    --font-sans: var(
+        --font-sans-var,
+        "Inter",
+        ui-sans-serif,
+        system-ui,
+        sans-serif
+    );
+    --font-mono: var(
+        --font-mono-var,
+        "JetBrains Mono",
+        ui-monospace,
+        SFMono-Regular,
+        monospace
+    );
+    --font-serif: var(--font-serif-var, "Newsreader", serif);
+
+    --color-bg: var(--bg);
+    --color-ink: var(--ink);
+    --color-line: var(--line);
+    --color-paper: var(--paper);
+    --color-accent: var(--accent);
+    --color-accent-hover: var(--accent-hover, var(--accent));
+    --color-muted: var(--muted);
+    --color-sidebar-active: var(--sidebar-active);
+}
+
+:root {
+    /* Making Software tone: warm paper, ink, blue pen accent (the wavy line) */
+    --bg: #e7e4dd;
+    --ink: #22201d;
+    --line: #aaa7a0;
+    --paper: #f4f1ea;
+    --muted: #6f6b65;
+    --accent: #2c55d4;
+    --accent-hover: #2247b3;
+    --sidebar-active: #4b4946;
+
+    --font-sans-var: "Inter";
+    --font-serif-var: "Newsreader";
+    --font-mono-var: "JetBrains Mono";
+}
+
+.dark {
+    /* Obsidian default dark: --background-secondary #161616, primary #1e1e1e,
+       border #333, text #dcddde, muted #999, accent #7f6df2 (hover #8875ff),
+       interactive-accent #483699 */
+    --bg: #161616;
+    --paper: #1e1e1e;
+    --ink: #dcddde;
+    --muted: #999999;
+    --accent: #7f6df2;
+    --accent-hover: #8875ff;
+    --line: #333333;
+    --sidebar-active: #35327b;
+}
+
+.catppuccin {
+    --bg: #1e1e2e;
+    --paper: #181825;
+    --ink: #cdd6f4;
+    --muted: #7f849c;
+    --accent: #89b4fa;
+    --line: #313244;
+    --sidebar-active: #313244;
+}
+
+.carbon {
+    --bg: #161616;
+    --paper: #262626;
+    --ink: #f4f4f4;
+    --muted: #a8a8a8;
+    --accent: #0f62fe;
+    --line: #393939;
+    --sidebar-active: #393939;
+    --font-sans-var: "Inter";
+}
+
+.vercel {
+    --bg: #000000;
+    --paper: #111111;
+    --ink: #ffffff;
+    --muted: #888888;
+    --accent: #0070f3;
+    --line: #333333;
+    --sidebar-active: #333333;
+    --font-sans-var: "Inter";
+}
+
+.ghosty {
+    --bg: #0d0d0d;
+    --paper: #1a1a1a;
+    --ink: #00ff00;
+    --muted: #008800;
+    --accent: #00ff00;
+    --line: #003300;
+    --sidebar-active: #003300;
+    --font-mono-var: "ui-monospace";
+}
+
+/* HIG: uniform keyboard focus ring + vibrancy material on window chrome */
+button:focus-visible,
+input:focus-visible,
+a:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+/* macOS vibrancy: translucent topbar over content, saturated blur */
+.cartesian-topbar {
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Sticky scoping: transformed panes break `position: sticky`, so the editor
+   toolbar was painting over the topbar. Un-stick it — it now scrolls with
+   the editor content inside its own pane instead. */
+.custom-mde .editor-toolbar {
+    position: static !important;
+}
+
+.CodeMirror {
+    height: 100% !important;
+}
+
+.custom-mde .CodeMirror-scroll {
+    height: 100% !important;
+} /* sticky removed so toolbar stays inside the editor pane */
+
+/* Custom Scrollbar for Electron */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 5px;
+    border: 2px solid var(--bg);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
+}
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+}
+
+body {
+    background: var(--bg);
+}
+
+/* Cartesian-inspired reading frame */
+.cartesian-app {
+    background: #242321;
+    color: var(--ink);
+}
+
+.cartesian-library {
+    background: #242321 !important;
+    color: #e7e4dd;
+    border-color: #4b4946 !important;
+}
+
+.cartesian-library .text-ink,
+.cartesian-library .text-muted,
+.cartesian-library .text-accent {
+    color: inherit;
+}
+
+.cartesian-library .text-muted {
+    color: #9d9890;
+}
+
+.cartesian-library .sidebar-item {
+    color: #a9a49c;
+    border-radius: 0;
+    letter-spacing: .02em;
+}
+
+.cartesian-library .sidebar-item:hover,
+.cartesian-library .sidebar-item.active {
+    background: #4b4946;
+    color: #f5f1eb;
+}
+
+.cartesian-topbar {
+    background: color-mix(in srgb, var(--paper) 82%, transparent) !important;
+    border-color: var(--line) !important;
+    color: var(--ink);
+}
+
+.cartesian-topbar button:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent) !important;
+}
+
+.cartesian-topbar .text-muted {
+    color: var(--muted);
+}
+
+.cartesian-reading-surface {
+    min-height: 100%;
+    padding: 0;
+    background: var(--paper);
+}
+
+.cartesian-page {
+    min-height: 100%;
+    background: var(--paper);
+    border: none;
+    box-shadow: none;
+    overflow: hidden;
+}
+
+.cartesian-page::before,
+.cartesian-page::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.cartesian-page::before {
+    inset: 14px;
+    border: 1px solid color-mix(in srgb, var(--line) 34%, transparent);
+}
+
+.cartesian-page::after {
+    top: 0;
+    right: 0;
+    width: 46%;
+    height: 100%;
+    background: none;
+}
+
+.cartesian-page-rule {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    height: 1px;
+    background: var(--line);
+    opacity: .72;
+    z-index: 2;
+}
+
+.cartesian-page-rule-top { top: 14px; }
+.cartesian-page-rule-bottom { bottom: 34px; }
+
+.cartesian-note-header,
+.cartesian-note-footer,
+.cartesian-page .zine-body {
+    position: relative;
+    z-index: 1;
+}
+
+.cartesian-kicker,
+.cartesian-tag,
+.cartesian-page-caption,
+.cartesian-note-footer button {
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: .08em;
+}
+
+.cartesian-kicker {
+    color: var(--accent);
+}
+
+.cartesian-title {
+    letter-spacing: -.035em;
+    text-wrap: balance;
+}
+
+.cartesian-tag {
+    border-radius: 0 !important;
+    border-color: var(--line) !important;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* Making Software wavy blue highlight — curvy pen underline, accent-driven */
+.mark-wavy {
+    color: var(--accent);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6' viewBox='0 0 40 6'%3E%3Cpath d='M0 4 Q 5 1 10 3.5 T 20 3.5 T 30 3.5 T 40 3' fill='none' stroke='%232c55d4' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") bottom left repeat-x;
+    background-size: 40px 6px;
+    padding-bottom: 3px;
+}
+.dark .mark-wavy {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6' viewBox='0 0 40 6'%3E%3Cpath d='M0 4 Q 5 1 10 3.5 T 20 3.5 T 30 3.5 T 40 3' fill='none' stroke='%238875ff' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Diagram labels: Departure Mono (Making Software) with local fallbacks */
+.mermaid, .graph-mono, .cartesian-page-caption {
+    font-family: 'Departure Mono', 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.cartesian-page-caption {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    z-index: 2;
+    color: var(--muted);
+    font-size: 8px;
+    white-space: nowrap;
+}
+
+.cartesian-page .zine-body {
+    color: #2d2a27;
+}
+
+.cartesian-page .zine-body p,
+.cartesian-page .zine-body li {
+    color: var(--ink) !important;
+    opacity: .82;
+}
+
+.cartesian-page .zine-body h1,
+.cartesian-page .zine-body h2,
+.cartesian-page .zine-body h3 {
+    letter-spacing: -.02em;
+}
+
+.cartesian-page .zine-body blockquote {
+    border-radius: 0;
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.cartesian-page .zine-body hr {
+    border-color: #aaa7a0;
+}
+
+.cartesian-page-controls {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin-top: 48px;
+    padding: 14px 0;
+    border-top: 1px solid #aaa7a0;
+    border-bottom: 1px solid #aaa7a0;
+    color: #6f6b65;
+    font: 10px/1.2 'JetBrains Mono', monospace;
+    letter-spacing: .08em;
+}
+
+.cartesian-page-controls button {
+    border: 0;
+    padding: 4px 0;
+    background: transparent;
+    color: #2d2a27;
+    cursor: pointer;
+    font: inherit;
+    letter-spacing: inherit;
+    transition: color .18s ease, transform .18s ease;
+}
+
+.cartesian-page-controls button:hover:not(:disabled) {
+    color: var(--accent);
+    transform: translateX(3px);
+}
+
+.cartesian-page-controls button:first-child:hover:not(:disabled) {
+    transform: translateX(-3px);
+}
+
+.cartesian-page-controls button:disabled {
+    color: #aaa7a0;
+    cursor: not-allowed;
+}
+
+.dark .cartesian-reading-surface { background: var(--paper); }
+.dark .cartesian-page { background: var(--paper); border-color: transparent; }
+.dark .cartesian-page::before { border-color: color-mix(in srgb, var(--line) 40%, transparent); }
+.dark .cartesian-page-rule,
+.dark .cartesian-page-controls { border-color: var(--line); background-color: transparent; }
+.dark .cartesian-page .zine-body p,
+.dark .cartesian-page .zine-body li { color: var(--ink) !important;
+    opacity: .82; }
+.dark .cartesian-page .zine-body h1,
+.dark .cartesian-page .zine-body h2,
+.dark .cartesian-page .zine-body h3,
+.dark .cartesian-page .zine-body { color: #e4e4e7; }
+.dark .cartesian-page-controls button { color: #e4e4e7; }
+
+@media (max-width: 900px) {
+    .cartesian-reading-surface { padding: 10px; }
+    .cartesian-page::before { inset: 8px; }
+    .cartesian-page-rule { left: 8px; right: 8px; }
+    .cartesian-page-rule-top { top: 8px; }
+    .cartesian-page-rule-bottom { bottom: 30px; }
+}
+
+/* Fix CodeMirror scroll in Electron */
+.CodeMirror-scroll {
+    overflow: auto !important;
+    height: 100% !important;
+    min-height: 500px;
+}
+
+.CodeMirror {
+    height: auto !important;
+    min-height: 500px;
+}
+
+/* SimpleMDE / EasyMDE Editor Theming */
+.custom-mde .EasyMDEContainer {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+}
+
+.custom-mde .editor-toolbar {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 3px !important;
+    max-height: 76px !important;
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+    scrollbar-width: thin !important;
+    position: static !important;
+    border: none !important;
+    border-bottom: 1px solid var(--line) !important;
+    background: var(--paper) !important;
+    border-radius: 0 !important;
+    padding: 8px 52px 8px 12px !important;
+}
+
+.custom-mde .editor-toolbar button {
+    color: var(--muted) !important;
+    border: none !important;
+    border-radius: 6px !important;
+    transition: all 0.2s ease !important;
+}
+
+.custom-mde .editor-toolbar button:hover {
+    background: var(--sidebar-active) !important;
+    color: var(--ink) !important;
+}
+
+.custom-mde .editor-toolbar button.active {
+    background: var(--accent) !important;
+    color: white !important;
+}
+
+.custom-mde .editor-toolbar i.separator {
+    border-left: 1px solid var(--line) !important;
+    border-right: none !important;
+}
+
+.custom-mde .CodeMirror {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    background: var(--paper) !important;
+    color: var(--ink) !important;
+    border: none !important;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace !important;
+    font-size: 14px !important;
+    line-height: 1.6 !important;
+    padding: 20px !important;
+}
+
+.custom-mde .CodeMirror-cursor {
+    border-left: 2px solid var(--accent) !important;
+}
+
+.custom-mde .CodeMirror-scroll {
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-bottom: 32px !important;
+}
+
+.custom-mde .CodeMirror-lines {
+    padding: 20px 0 !important;
+}
+
+.custom-mde.hide-toolbar .editor-toolbar {
+    display: none !important;
+}
+
+.custom-mde .CodeMirror-selected {
+    background: var(--accent) !important;
+    opacity: 0.2 !important;
+}
+
+.custom-mde .CodeMirror-gutters {
+    background: var(--paper) !important;
+    border-right: 1px solid var(--line) !important;
+}
+
+.custom-mde .CodeMirror-linenumber {
+    color: var(--muted) !important;
+}
+
+/* Markdown syntax highlighting - Light Mode */
+.custom-mde .cm-header {
+    color: var(--ink) !important;
+    font-weight: 700 !important;
+}
+
+.custom-mde .cm-strong {
+    color: var(--ink) !important;
+    font-weight: 700 !important;
+}
+
+.custom-mde .cm-em {
+    color: var(--ink) !important;
+    font-style: italic !important;
+}
+
+.custom-mde .cm-link {
+    color: var(--accent) !important;
+}
+
+.custom-mde .cm-url {
+    color: var(--accent) !important;
+    opacity: 0.8 !important;
+}
+
+.custom-mde .cm-quote {
+    color: var(--muted) !important;
+    border-left: 3px solid var(--line) !important;
+    padding-left: 12px !important;
+}
+
+.custom-mde .cm-comment {
+    color: var(--muted) !important;
+}
+
+.custom-mde .cm-tag {
+    color: var(--accent) !important;
+}
+
+.custom-mde .cm-attribute {
+    color: var(--ink) !important;
+}
+
+.custom-mde .cm-string {
+    color: var(--accent) !important;
+}
+
+.custom-mde .cm-code {
+    background: var(--bg) !important;
+    padding: 2px 6px !important;
+    border-radius: 4px !important;
+    font-family: 'JetBrains Mono', monospace !important;
+}
+
+/* Dark Mode Editor Theming */
+.dark .custom-mde .editor-toolbar {
+    background: #1e1e1e !important;
+    border-bottom-color: #333333 !important;
+}
+
+.dark .custom-mde .editor-toolbar button {
+    color: #999999 !important;
+}
+
+.dark .custom-mde .editor-toolbar button:hover {
+    background: #333333 !important;
+    color: #e4e4e7 !important;
+}
+
+.dark .custom-mde .CodeMirror {
+    background: #1e1e1e !important;
+    color: #e4e4e7 !important;
+}
+
+.dark .custom-mde .CodeMirror-gutters {
+    background: #1e1e1e !important;
+    border-right-color: #333333 !important;
+}
+
+.dark .custom-mde .CodeMirror-linenumber {
+    color: #999999 !important;
+}
+
+.dark .custom-mde .cm-header {
+    color: #e4e4e7 !important;
+}
+
+.dark .custom-mde .cm-strong {
+    color: #e4e4e7 !important;
+}
+
+.dark .custom-mde .cm-em {
+    color: #e4e4e7 !important;
+}
+
+.dark .custom-mde .cm-link {
+    color: #7f6df2 !important;
+}
+
+.dark .custom-mde .cm-url {
+    color: #8875ff !important;
+}
+
+.dark .custom-mde .cm-quote {
+    color: #999999 !important;
+    border-left-color: #333333 !important;
+}
+
+.dark .custom-mde .cm-comment {
+    color: #999999 !important;
+}
+
+.dark .custom-mde .cm-tag {
+    color: #7f6df2 !important;
+}
+
+.dark .custom-mde .cm-attribute {
+    color: #e4e4e7 !important;
+}
+
+.dark .custom-mde .cm-string {
+    color: #8875ff !important;
+}
+
+.dark .custom-mde .cm-code {
+    background: #161616 !important;
+    color: #e4e4e7 !important;
+}
+
+.dark .custom-mde .CodeMirror-cursor {
+    border-left-color: #7f6df2 !important;
+}
+
+@layer base {
+    body {
+        @apply bg-bg text-ink font-sans selection:bg-accent/20 selection:text-ink antialiased;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        @apply font-serif font-bold tracking-tight text-ink;
+    }
+}
+
+@layer components {
+    .sidebar-item {
+        @apply flex items-center gap-3 px-4 py-2 rounded-lg cursor-pointer transition-all text-muted hover:text-ink hover:bg-sidebar-active;
+    }
+    
+    .sidebar-item.active {
+        @apply text-ink bg-sidebar-active font-medium;
+    }
+    
+    /* HIG controls: no scale-on-hover, state changes via fill + tint; 8px radius */
+    .primary-button {
+        @apply px-6 py-2 bg-accent text-white font-medium rounded-lg transition-colors hover:bg-accent-hover active:bg-accent-hover/90 focus:outline-none focus:ring-2 focus:ring-accent/50;
+    }
+    
+    .primary-button:hover {
+        @apply shadow-md;
+    }
+}
+
+@media print {
+    /* Hide all UI elements */
+    header,
+    nav,
+    aside,
+    .sidebar,
+    .sidebar-item,
+    .ghost-button,
+    .primary-button,
+    .mermaid button,
+    .custom-mde .editor-toolbar,
+    .z-50,
+    [class*="fixed"],
+    [class*="sticky"],
+    button,
+    .toast,
+    .modal,
+    .overlay,
+    #zine-export-container {
+        display: none !important;
+    }
+
+    /* Show only the preview container - FORCE visible */
+    #zine-preview-container {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        position: static !important;
+        padding: 20mm !important;
+        margin: 0 !important;
+        left: auto !important;
+        top: auto !important;
+        transform: none !important;
+        z-index: auto !important;
+    }
+
+    /* Also show preview container when exporting PDF */
+    body.is-exporting-pdf #zine-preview-container {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+
+    /* Hide edit container during print */
+    .h-full.border-r,
+    [class*="border-r"].h-full {
+        display: none !important;
+    }
+
+    /* Reset layout for print */
+    body,
+    html {
+        background: white !important;
+        color: black !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+
+    /* Hide root app container children except preview */
+    body > div > *:not(#zine-preview-container) {
+        display: none !important;
+    }
+
+    /* Hide sidebar */
+    aside, nav, [class*="sidebar"] {
+        display: none !important;
+    }
+
+    /* Hide main content area with editor */
+    main, .flex-1, [class*="flex-1"] {
+        display: none !important;
+    }
+
+    /* Show preview container */
+    #zine-preview-container {
+        display: block !important;
+        visibility: visible !important;
+    }
+    
+    /* Ensure inline elements stay inline */
+    #zine-preview-container a, 
+    #zine-preview-container span,
+    #zine-preview-container code,
+    #zine-preview-container strong,
+    #zine-preview-container em {
+        display: inline !important;
+    }
+
+    /* Reset flex layouts for print */
+    .flex,
+    [class*="flex"] {
+        display: block !important;
+    }
+
+    /* Note content styles */
+    .zine-body {
+        color: black !important;
+        max-width: 100% !important;
+    }
+
+    /* Hide any remaining UI elements */
+    .z-50, .z-\[999\], [style*="z-index: 999"] {
+        display: none !important;
+    }
+}
+
+/* PDF Export Print Styles - Light Theme (default) */
+body.is-exporting-pdf[data-print-theme="light"] {
+    background: white !important;
+    color: #1A1A1A !important;
+}
+
+body.is-exporting-pdf[data-print-theme="light"] #zine-preview-container,
+body.is-exporting-pdf[data-print-theme="light"] #zine-export-container,
+body.is-exporting-pdf[data-print-theme="light"] .zine-body {
+    background: white !important;
+    color: #1A1A1A !important;
+}
+
+body.is-exporting-pdf[data-print-theme="light"] a {
+    color: #7f6df2 !important;
+    text-decoration: underline !important;
+}
+
+body.is-exporting-pdf[data-print-theme="light"] pre,
+body.is-exporting-pdf[data-print-theme="light"] code {
+    background: #f4f4f5 !important;
+    color: #1A1A1A !important;
+    border: 1px solid #e4e4e7 !important;
+}
+
+body.is-exporting-pdf[data-print-theme="light"] blockquote {
+    border-left: 3px solid #7f6df2 !important;
+    background: #fafafa !important;
+}
+
+/* PDF Export Print Styles - Dark Theme */
+body.is-exporting-pdf[data-print-theme="dark"] {
+    background: #161616 !important;
+    color: #e4e4e7 !important;
+}
+
+body.is-exporting-pdf[data-print-theme="dark"] #zine-preview-container,
+body.is-exporting-pdf[data-print-theme="dark"] #zine-export-container,
+body.is-exporting-pdf[data-print-theme="dark"] .zine-body {
+    background: #161616 !important;
+    color: #e4e4e7 !important;
+}
+
+body.is-exporting-pdf[data-print-theme="dark"] a {
+    color: #8875ff !important;
+    text-decoration: underline !important;
+}
+
+body.is-exporting-pdf[data-print-theme="dark"] pre,
+body.is-exporting-pdf[data-print-theme="dark"] code {
+    background: #1e1e1e !important;
+    color: #e4e4e7 !important;
+    border: 1px solid #333333 !important;
+}
+
+body.is-exporting-pdf[data-print-theme="dark"] blockquote {
+    border-left: 3px solid #7f6df2 !important;
+    background: #1e1e1e !important;
+}
+
+body.is-exporting-pdf[data-print-theme="dark"] th,
+body.is-exporting-pdf[data-print-theme="dark"] td {
+    border-color: #333333 !important;
+    color: #e4e4e7 !important;
+}
+
+/* Excalidraw full toolbar + infinite canvas */
+.excalidraw-host,
+.excalidraw-host .excalidraw,
+.excalidraw-canvas-pane,
+.excalidraw-canvas-pane .excalidraw {
+    height: 100% !important;
+    width: 100% !important;
+    min-height: 0 !important;
+}
+.excalidraw-host .excalidraw .excalidraw-wrapper,
+.excalidraw-canvas-pane .excalidraw .excalidraw-wrapper {
+    height: 100% !important;
+}
+.excalidraw-host .excalidraw .App-menu_top,
+.excalidraw-host .excalidraw .layer-ui__wrapper {
+    z-index: 10;
+}
+
+body.is-exporting-pdf #zine-export-container {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
