@@ -1,4 +1,4 @@
-# Zine - Personal Knowledge Management System
+# Zine - Personal Knowledge Markdown Management System
 
 A beautiful and powerful note-taking application built with React, TypeScript, and Tailwind CSS. Organize your life manuals, tech notes, and knowledge in distinct vaults with advanced features like AI-powered search, graph view, and export capabilities.
 
