@@ -29,13 +29,15 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, onUpdate, plugins 
     return () => window.clearTimeout(t);
   }, [mdeInstance, note.id]);
 
+  // The preview sanitises note HTML, and Tailwind never compiles classes that
+  // only exist inside note text — so these are plain classes from index.css.
   const highlightColors = [
-    { name: 'Yellow', value: 'bg-yellow-500/30 dark:bg-yellow-400/40', type: 'highlight' },
-    { name: 'Green', value: 'bg-green-500/30 dark:bg-green-400/40', type: 'highlight' },
-    { name: 'Blue', value: 'bg-blue-500/30 dark:bg-blue-400/40', type: 'highlight' },
-    { name: 'Pink', value: 'bg-pink-500/30 dark:bg-pink-400/40', type: 'highlight' },
-    { name: 'Purple', value: 'bg-purple-500/30 dark:bg-purple-400/40', type: 'highlight' },
-    { name: 'Underline', value: 'underline decoration-accent decoration-2 underline-offset-4', type: 'underline' },
+    { name: 'Yellow', value: 'hl-yellow', type: 'highlight' },
+    { name: 'Green', value: 'hl-green', type: 'highlight' },
+    { name: 'Blue', value: 'hl-blue', type: 'highlight' },
+    { name: 'Pink', value: 'hl-pink', type: 'highlight' },
+    { name: 'Purple', value: 'hl-purple', type: 'highlight' },
+    { name: 'Underline', value: '', type: 'underline' },
     { name: 'None', value: '', type: 'none' },
   ];
 

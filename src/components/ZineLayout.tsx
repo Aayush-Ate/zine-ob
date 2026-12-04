@@ -14,6 +14,8 @@ import { render } from 'pele';
 import { ParallaxBackground } from './ParallaxBackground';
 import { normalizeNoteMarkdown } from '../lib/noteMarkdown';
 import { ZineMotionBackdrop } from './ZineMotionBackdrop';
+import { noteSchema } from '../lib/sanitizeSchema';
+import { useIsDark } from '../lib/theme';
 
 interface ZineLayoutProps {
   note: Note;
@@ -30,7 +32,7 @@ interface ZineLayoutProps {
   containerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
-const PeleChart = ({ code }: { code: string }) => {
+const PeleChart = ({ code, isDark }: { code: string; isDark: boolean }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -54,8 +56,6 @@ const PeleChart = ({ code }: { code: string }) => {
       </div>
     );
   }
-
-  const isDark = document.body.classList.contains('dark');
 
   const peleStyle: React.CSSProperties & Record<string, string> = {
     '--pele-bg': 'transparent',
@@ -128,13 +128,14 @@ export const ZineLayout: React.FC<ZineLayoutProps> = ({
   const isMathEnabled = plugins.find(p => p.id === 'mathjax')?.active ?? true;
 
   const isEditorial = note.layoutType === 'editorial';
+  const isDark = useIsDark(note.id);
 
   const renderContent = () => {
     return (
       <div className={`markdown-body zine-body ${isEditorial ? 'layout-editorial' : 'layout-minimal'}`}>
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath]}
-          rehypePlugins={[rehypeKatex, rehypeRaw, rehypeSanitize]}
+          rehypePlugins={[rehypeKatex, rehypeRaw, [rehypeSanitize, noteSchema]]}
           components={{
             h1: ({ children }) => <h1 className={`${isEditorial ? 'text-6xl text-center mb-12' : 'text-3xl text-left mb-6'} font-serif font-bold mt-12 text-ink`}>{children}</h1>,
             h2: ({ children }) => <h2 className={`${isEditorial ? 'text-3xl text-center mb-8' : 'text-2xl text-left mb-4'} font-serif font-bold mt-10 text-ink`}>{children}</h2>,
@@ -153,7 +154,7 @@ export const ZineLayout: React.FC<ZineLayoutProps> = ({
               const codeString = String(children).replace(/\n$/, '');
               
               if (!inline && match && match[1] === 'mermaid' && isMermaidEnabled) {
-                return <PeleChart code={codeString} />;
+                return <PeleChart code={codeString} isDark={isDark} />;
               }
 
               if (!inline && match && match[1] === 'dataview' && plugins.some((plugin) => plugin.id === 'dataview' && plugin.active)) {
@@ -242,7 +243,7 @@ export const ZineLayout: React.FC<ZineLayoutProps> = ({
 
   return (
     <div className="cartesian-reading-surface relative min-h-full">
-      <ZineMotionBackdrop seed={note.title.length + 3} isDark={document.body.classList.contains('dark')} />
+      <ZineMotionBackdrop seed={note.title.length + 3} isDark={isDark} />
       <ParallaxBackground note={note} containerRef={containerRef} />
       <div className={`cartesian-page relative mx-auto transition-all duration-700 ${isEditorial ? (isStatic ? 'max-w-5xl' : 'max-w-4xl') : (isStatic ? 'max-w-4xl' : 'max-w-3xl')}`}>
         <div className="cartesian-page-rule cartesian-page-rule-top" />

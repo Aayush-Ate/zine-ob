@@ -24,7 +24,6 @@ import {
 } from "./lib/types";
 
 import { NoteEditor } from "./components/NoteEditor";
-import { KnowledgeGraph } from "./components/KnowledgeGraph";
 import { GraphView } from "./components/GraphView";
 
 import { ZineLayout } from "./components/ZineLayout";
@@ -208,6 +207,37 @@ function escapeHtml(value: string) {
 /* PDF export: src/lib/exportPdf.ts */
 
 
+const DEFAULT_CUSTOM_THEME: ThemeConfig = {
+  type: "custom",
+  fontSans: "Inter",
+  fontSerif: "Newsreader",
+  fontMono: "JetBrains Mono",
+  colors: {
+    bg: "#F2F0EA",
+    paper: "#FFFFFF",
+    ink: "#1A1A1A",
+    muted: "#718096",
+    accent: "#4F46E5",
+    line: "#E2E8F0",
+  },
+};
+
+/**
+ * What makes a note worth writing back to disk. `updatedAt` changes on every
+ * keystroke, so the rest of the fields are folded in to keep the comparison
+ * honest and the disk quiet.
+ */
+function noteSignature(note: Note) {
+  return [
+    note.updatedAt ?? "",
+    note.title,
+    note.content.length,
+    note.layoutType,
+    note.archived ? "1" : "0",
+    note.tags.join(","),
+  ].join("|");
+}
+
 export default function App() {
   const [vaults, setVaults] = useState<Vault[]>([]);
 
@@ -247,59 +277,11 @@ export default function App() {
     return (saved as ThemeType) || "light";
   });
 
-  const [customThemeConfig, setCustomThemeConfig] = useState<ThemeConfig>(
-    () => {
-      const saved = readStorage("zine-custom-theme");
+  const [customThemeConfig, setCustomThemeConfig] = useState<ThemeConfig>(() => {
+    const saved = readStorage("zine-custom-theme");
 
-      return saved
-        ? parseStorageJson(saved, {
-            type: "custom",
-
-            fontSans: "Inter",
-
-            fontSerif: "Newsreader",
-
-            fontMono: "JetBrains Mono",
-
-            colors: {
-              bg: "#F2F0EA",
-
-              paper: "#FFFFFF",
-
-              ink: "#1A1A1A",
-
-              muted: "#718096",
-
-              accent: "#4F46E5",
-
-              line: "#E2E8F0",
-            },
-          } as ThemeConfig)
-        : {
-            type: "custom",
-
-            fontSans: "Inter",
-
-            fontSerif: "Newsreader",
-
-            fontMono: "JetBrains Mono",
-
-            colors: {
-              bg: "#F2F0EA",
-
-              paper: "#FFFFFF",
-
-              ink: "#1A1A1A",
-
-              muted: "#718096",
-
-              accent: "#4F46E5",
-
-              line: "#E2E8F0",
-            },
-          };
-    },
-  );
+    return saved ? parseStorageJson(saved, DEFAULT_CUSTOM_THEME) : DEFAULT_CUSTOM_THEME;
+  });
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
@@ -316,6 +298,7 @@ export default function App() {
   const [isImportingPlugin, setIsImportingPlugin] = useState(false);
   const [isDrawingModalOpen, setIsDrawingModalOpen] = useState(false);
   const selectedNoteRef = useRef<Note | undefined>(undefined);
+  const savedSignatures = useRef<Record<string, string>>({});
 
   const [isPluginBrowserOpen, setIsPluginBrowserOpen] = useState(false);
 
@@ -586,6 +569,9 @@ export default function App() {
         }
 
         const deduped = dedupeNotesById(loaded);
+        deduped.forEach((note) => {
+          savedSignatures.current[note.id] = noteSignature(note);
+        });
         setNotes(deduped);
         const first = vaultLocks[initialVaultId]
           ? undefined
@@ -634,6 +620,12 @@ export default function App() {
         e.preventDefault();
 
         handlePrint();
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key === "n") {
+        e.preventDefault();
+
+        handleNewNote();
       }
 
       if ((e.metaKey || e.ctrlKey) && e.key === "s") {
@@ -753,7 +745,13 @@ export default function App() {
     const note = notes.find((n) => n.id === selectedNoteId);
     if (!note) return;
 
+    // Only write when this note changed. Saving on every `notes` update rewrote
+    // the open file whenever any other note was touched.
+    const signature = noteSignature(note);
+    if (savedSignatures.current[note.id] === signature) return;
+
     const handle = window.setTimeout(() => {
+      savedSignatures.current[note.id] = signature;
       saveNote(note).catch((e) => {
         console.error(e);
         showToast("Failed to save note", "error");
@@ -1171,12 +1169,23 @@ export default function App() {
       await new Promise((r) => setTimeout(r, 250));
     }
 
-    // Print the actual preview pane (preferred).
+    // Print the actual preview pane. Electron's renderer has no print preview,
+    // so window.print() does nothing there; it goes through the main process.
     document.body.classList.add("is-printing");
-    window.print();
-    document.body.classList.remove("is-printing");
-
-    if (prev !== viewMode) setViewMode(prev);
+    try {
+      const invoke = (window as any).electron?.invoke;
+      if (invoke) {
+        const result = await invoke("print");
+        if (result && result.ok === false && result.error) {
+          showToast(`Print failed: ${result.error}`, "error");
+        }
+      } else {
+        window.print();
+      }
+    } finally {
+      document.body.classList.remove("is-printing");
+      if (prev === "edit") setViewMode(prev);
+    }
   };
 
   const handleExportPDF = async (exportTheme: "light" | "dark") => {
@@ -1246,7 +1255,7 @@ export default function App() {
         exportEl.removeAttribute("data-print-theme");
       }
       setIsExporting(false);
-      if (prev !== viewMode) setViewMode(prev);
+      if (prev === "edit") setViewMode(prev);
     }
   };
 
@@ -1481,6 +1490,7 @@ export default function App() {
 
   const handleResetDefaults = () => {
     setTheme("light");
+    setCustomThemeConfig(DEFAULT_CUSTOM_THEME);
     setStorageConfig({
       mode: "local",
       autoSync: true,
@@ -2890,13 +2900,13 @@ Happy note-taking!`,
     }
 
     return (
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+      <div id="zine-panes" className="flex-1 flex flex-col md:flex-row overflow-hidden">
         {selectedNote ? (
           <>
             {/* Keep panes mounted to avoid heavy remount lag on toggles */}
             <div
               className={[
-                "h-full border-r border-line bg-paper",
+                "zine-print-hide h-full border-r border-line bg-paper",
                 viewMode === "preview" ? "hidden" : "block",
                 viewMode === "both" ? "w-full md:w-1/2" : "w-full",
               ].join(" ")}
@@ -2959,7 +2969,7 @@ Happy note-taking!`,
       : activeSection === "graph"
         ? "Graph View"
       : activeSection.charAt(0).toUpperCase() + activeSection.slice(1);
-  const showSplash = false && isLoading && notes.length === 0 && vaults.length === 0;
+  const showSplash = isLoading && notes.length === 0 && vaults.length === 0;
 
   return (
     <div className="cartesian-app flex h-screen w-full overflow-hidden bg-bg text-ink">
@@ -3062,7 +3072,7 @@ Happy note-taking!`,
 
       {/* Main Content Area */}
 
-      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+      <div id="zine-main" className="flex-1 flex flex-col h-full overflow-hidden relative">
         <AnimatePresence>
           {isSectionLoading && (
             <motion.div
