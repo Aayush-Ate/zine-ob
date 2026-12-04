@@ -121,7 +121,7 @@ export const ZineMotionBackdrop: React.FC<{ seed?: number; isDark: boolean }> = 
     <div
       ref={mountRef}
       aria-hidden="true"
-      className="absolute inset-0 pointer-events-none z-0 opacity-70"
+      className="zine-backdrop absolute inset-0 pointer-events-none z-0 opacity-70"
     />
   );
 };

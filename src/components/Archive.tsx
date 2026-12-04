@@ -96,7 +96,7 @@ export const Archive: React.FC<ArchiveProps> = ({
       </div>
 
       {/* New Document Button */}
-      <button onClick={onNewNote} className="w-full mb-6 py-3 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors font-medium flex items-center justify-center gap-2">
+      <button onClick={onNewNote} className="w-full mb-6 py-3 bg-accent text-white rounded-lg hover:bg-accent-hover transition-colors font-medium flex items-center justify-center gap-2">
         <Plus size={16} /> New Document
       </button>
 

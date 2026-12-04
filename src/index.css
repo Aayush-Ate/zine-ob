@@ -1,5 +1,56 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,700;1,6..72,400;1,6..72,700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Space+Grotesk:wght@300..700&family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&display=swap");
 @import "tailwindcss";
+
+/* Bundled faces: the app ships them, so the editorial typography survives with
+   no network at all. Newsreader and the fonts the theme picker offers still
+   come from the stylesheet import above, and fall back to Georgia offline. */
+@font-face {
+    font-family: "Inter";
+    src: url("./assets/fonts/Inter-400.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Inter";
+    src: url("./assets/fonts/Inter-500.woff2") format("woff2");
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Inter";
+    src: url("./assets/fonts/Inter-600.woff2") format("woff2");
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Inter";
+    src: url("./assets/fonts/Inter-700.woff2") format("woff2");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("./assets/fonts/jetbrains-mono-400.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("./assets/fonts/jetbrains-mono-700.woff2") format("woff2");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
 /* ADD THESE 3 LINES AT TOP */
 html,
 body,
@@ -49,6 +100,15 @@ body,
     --font-sans-var: "Inter";
     --font-serif-var: "Newsreader";
     --font-mono-var: "JetBrains Mono";
+
+    /* The library rail keeps the dark frame in every theme; these four are the
+       only values that paint it, so a theme changes the rail as one piece. */
+    --shell: #24221f;
+    --shell-ink: #e7e4dd;
+    --shell-muted: #9d9890;
+    --shell-line: #423f3a;
+
+    color-scheme: light;
 }
 
 .dark {
@@ -63,6 +123,13 @@ body,
     --accent-hover: #8875ff;
     --line: #333333;
     --sidebar-active: #35327b;
+
+    --shell: #101010;
+    --shell-ink: #dcddde;
+    --shell-muted: #8f8f8f;
+    --shell-line: #2b2b2b;
+
+    color-scheme: dark;
 }
 
 .catppuccin {
@@ -73,6 +140,13 @@ body,
     --accent: #89b4fa;
     --line: #313244;
     --sidebar-active: #313244;
+
+    --shell: #11111b;
+    --shell-ink: #cdd6f4;
+    --shell-muted: #9399b2;
+    --shell-line: #313244;
+
+    color-scheme: dark;
 }
 
 .carbon {
@@ -84,6 +158,13 @@ body,
     --line: #393939;
     --sidebar-active: #393939;
     --font-sans-var: "Inter";
+
+    --shell: #0f0f0f;
+    --shell-ink: #f4f4f4;
+    --shell-muted: #a8a8a8;
+    --shell-line: #393939;
+
+    color-scheme: dark;
 }
 
 .vercel {
@@ -95,6 +176,13 @@ body,
     --line: #333333;
     --sidebar-active: #333333;
     --font-sans-var: "Inter";
+
+    --shell: #000000;
+    --shell-ink: #ffffff;
+    --shell-muted: #888888;
+    --shell-line: #333333;
+
+    color-scheme: dark;
 }
 
 .ghosty {
@@ -106,6 +194,22 @@ body,
     --line: #003300;
     --sidebar-active: #003300;
     --font-mono-var: "ui-monospace";
+
+    --shell: #050505;
+    --shell-ink: #00ff00;
+    --shell-muted: #008800;
+    --shell-line: #003300;
+
+    color-scheme: dark;
+}
+
+/* A custom palette has no known lightness, so the rail is derived from it:
+   always darker than the page, always lighter text than the rail. */
+.custom {
+    --shell: color-mix(in srgb, var(--bg) 58%, #000000);
+    --shell-ink: color-mix(in srgb, var(--bg) 74%, #ffffff);
+    --shell-muted: color-mix(in srgb, var(--bg) 52%, #ffffff);
+    --shell-line: color-mix(in srgb, var(--line) 45%, transparent);
 }
 
 /* HIG: uniform keyboard focus ring + vibrancy material on window chrome */
@@ -171,14 +275,14 @@ body {
 
 /* Cartesian-inspired reading frame */
 .cartesian-app {
-    background: #242321;
+    background: var(--shell);
     color: var(--ink);
 }
 
 .cartesian-library {
-    background: #242321 !important;
-    color: #e7e4dd;
-    border-color: #4b4946 !important;
+    background: var(--shell) !important;
+    color: var(--shell-ink);
+    border-color: var(--shell-line) !important;
 }
 
 .cartesian-library .text-ink,
@@ -188,19 +292,27 @@ body {
 }
 
 .cartesian-library .text-muted {
-    color: #9d9890;
+    color: var(--shell-muted);
+}
+
+.cartesian-library [class*="border-line"] {
+    border-color: var(--shell-line) !important;
+}
+
+.cartesian-library .bg-accent\/10 {
+    background: color-mix(in srgb, var(--accent) 22%, transparent) !important;
 }
 
 .cartesian-library .sidebar-item {
-    color: #a9a49c;
+    color: color-mix(in srgb, var(--shell-ink) 74%, transparent);
     border-radius: 0;
     letter-spacing: .02em;
 }
 
 .cartesian-library .sidebar-item:hover,
 .cartesian-library .sidebar-item.active {
-    background: #4b4946;
-    color: #f5f1eb;
+    background: color-mix(in srgb, var(--shell-ink) 14%, transparent);
+    color: var(--shell-ink);
 }
 
 .cartesian-topbar {
@@ -324,6 +436,52 @@ body {
 
 .cartesian-page .zine-body {
     color: #2d2a27;
+    max-width: 68ch;
+    margin-inline: auto;
+}
+
+.cartesian-page .zine-body p {
+    text-wrap: pretty;
+}
+
+.cartesian-page .zine-body h1,
+.cartesian-page .zine-body h2 {
+    text-wrap: balance;
+}
+
+/* Hand highlighting: plain classes, because Tailwind never compiles a utility
+   that only appears inside note text. */
+.hl-yellow { background: color-mix(in srgb, #facc15 42%, transparent); }
+.hl-green { background: color-mix(in srgb, #34d399 38%, transparent); }
+.hl-blue { background: color-mix(in srgb, #60a5fa 38%, transparent); }
+.hl-pink { background: color-mix(in srgb, #f472b6 38%, transparent); }
+.hl-purple { background: color-mix(in srgb, #a78bfa 38%, transparent); }
+
+.zine-body mark,
+.markdown-body mark {
+    color: inherit;
+    padding: 0 .12em;
+    border-radius: 2px;
+}
+
+.zine-body u {
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+}
+
+/* Utilities used by the reading surface but never defined */
+.no-scrollbar {
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+.vertical-text {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
 }
 
 .cartesian-page .zine-body p,
@@ -690,112 +848,124 @@ body {
 }
 
 @media print {
-    /* Hide all UI elements */
-    header,
-    nav,
-    aside,
-    .sidebar,
-    .sidebar-item,
-    .ghost-button,
-    .primary-button,
-    .mermaid button,
-    .custom-mde .editor-toolbar,
-    .z-50,
-    [class*="fixed"],
-    [class*="sticky"],
-    button,
-    .toast,
-    .modal,
-    .overlay,
-    #zine-export-container {
-        display: none !important;
+    @page {
+        size: A4;
+        margin: 16mm;
     }
 
-    /* Show only the preview container - FORCE visible */
-    #zine-preview-container {
-        display: block !important;
-        visibility: visible !important;
-        opacity: 1 !important;
-        width: 100% !important;
+    html,
+    body,
+    #root {
         height: auto !important;
         overflow: visible !important;
-        position: static !important;
-        padding: 20mm !important;
-        margin: 0 !important;
-        left: auto !important;
-        top: auto !important;
-        transform: none !important;
-        z-index: auto !important;
+        background: #ffffff !important;
+        color: #111111 !important;
     }
 
-    /* Also show preview container when exporting PDF */
-    body.is-exporting-pdf #zine-preview-container {
+    .cartesian-app {
         display: block !important;
-        visibility: visible !important;
-        opacity: 1 !important;
-    }
-
-    /* Hide edit container during print */
-    .h-full.border-r,
-    [class*="border-r"].h-full {
-        display: none !important;
-    }
-
-    /* Reset layout for print */
-    body,
-    html {
-        background: white !important;
-        color: black !important;
-        margin: 0 !important;
-        padding: 0 !important;
+        height: auto !important;
         overflow: visible !important;
+        background: #ffffff !important;
     }
 
-    /* Hide root app container children except preview */
-    body > div > *:not(#zine-preview-container) {
+    /* Chrome never prints. Everything else stays in the flow. */
+    .cartesian-library,
+    .cartesian-topbar,
+    .zine-print-hide,
+    .zine-backdrop,
+    .no-print {
         display: none !important;
     }
 
-    /* Hide sidebar */
-    aside, nav, [class*="sidebar"] {
-        display: none !important;
+    #zine-main,
+    #zine-panes {
+        display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        border: 0 !important;
     }
 
-    /* Hide main content area with editor */
-    main, .flex-1, [class*="flex-1"] {
-        display: none !important;
-    }
-
-    /* Show preview container */
     #zine-preview-container {
         display: block !important;
         visibility: visible !important;
-    }
-    
-    /* Ensure inline elements stay inline */
-    #zine-preview-container a, 
-    #zine-preview-container span,
-    #zine-preview-container code,
-    #zine-preview-container strong,
-    #zine-preview-container em {
-        display: inline !important;
-    }
-
-    /* Reset flex layouts for print */
-    .flex,
-    [class*="flex"] {
-        display: block !important;
+        opacity: 1 !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        transform: none !important;
+        border: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
     }
 
-    /* Note content styles */
-    .zine-body {
-        color: black !important;
+    #zine-preview-container *,
+    #zine-export-container * {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .cartesian-reading-surface,
+    .cartesian-page {
+        background: #ffffff !important;
+        max-width: none !important;
+        min-height: auto !important;
+        box-shadow: none !important;
+        border: 0 !important;
+    }
+
+    .cartesian-page::before,
+    .cartesian-page::after,
+    .cartesian-page-rule,
+    .cartesian-page-caption,
+    .cartesian-page-controls,
+    .cartesian-note-footer {
+        display: none !important;
+    }
+
+    .cartesian-page .zine-body {
+        max-width: none !important;
+    }
+
+    .zine-body,
+    .zine-body p,
+    .zine-body li,
+    .zine-body h1,
+    .zine-body h2,
+    .zine-body h3,
+    .zine-body h4,
+    .zine-body blockquote,
+    .zine-body td,
+    .zine-body th {
+        color: #111111 !important;
+        opacity: 1 !important;
+    }
+
+    .zine-body pre,
+    .zine-body code {
+        background: #f4f4f5 !important;
+        color: #111111 !important;
+        border-color: #d4d4d8 !important;
+    }
+
+    .zine-body a {
+        color: #111111 !important;
+        text-decoration: underline !important;
+    }
+
+    .zine-body img {
         max-width: 100% !important;
     }
 
-    /* Hide any remaining UI elements */
-    .z-50, .z-\[999\], [style*="z-index: 999"] {
-        display: none !important;
+    .zine-body table,
+    .zine-body pre,
+    .zine-body blockquote,
+    .zine-body img,
+    .zine-body tr {
+        break-inside: avoid;
     }
 }
 
