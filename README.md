@@ -1,4 +1,4 @@
-# zine_ob
+# zine_ob — a local-first Markdown knowledge system
 
 A local-first notes and drawing app for the desktop. Markdown files on disk, an
 editorial reading page, a parallax backdrop, seven themes, and an Obsidian-style
