@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
@@ -546,7 +546,7 @@ ipcMain.handle('export-pdf', async (event, { html, css, filename, theme, bgColor
 
     const sanitizeSaveName = (v, fallback) => {
       const base = String(v || fallback || 'Untitled_Note').trim().slice(0, 120) || fallback;
-      return base.replace(/[<>:"/\\|?* -]/g, '').replace(/\s+/g, '_') || fallback;
+      return base.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/\s+/g, '_') || fallback;
     };
 
     try {
@@ -608,6 +608,27 @@ ipcMain.handle('export-pdf', async (event, { html, css, filename, theme, bgColor
   }
 });
 
+/**
+ * A link inside a note leaves the app: the renderer is one page and must never
+ * navigate away from it.
+ */
+function openExternalLink(url) {
+  if (/^(https?:|mailto:)/i.test(url)) {
+    void shell.openExternal(url);
+  }
+}
+
+/** Print goes through the OS dialog; `window.print()` does nothing in Electron. */
+ipcMain.handle('print', async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) return { ok: false, error: 'No window to print' };
+  return new Promise((resolve) => {
+    win.webContents.print({ silent: false, printBackground: true }, (success, failureReason) => {
+      resolve({ ok: success, error: failureReason || undefined });
+    });
+  });
+});
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1200,
@@ -624,17 +645,40 @@ function createWindow() {
     });
 
     win.webContents.setWindowOpenHandler(({ url }) => {
-      // Keep the app single-window. External links are opened by the renderer's
-      // normal browser affordances rather than arbitrary popup windows.
-      if (!url.startsWith('http://localhost:3001') && !url.startsWith('file://')) return { action: 'deny' };
+      // Keep the app single-window; links open in the user's browser instead.
+      openExternalLink(url);
       return { action: 'deny' };
     });
     win.webContents.on('will-navigate', (event, url) => {
-      const allowed = url.startsWith('http://localhost:3001') || url.startsWith('file://');
-      if (!allowed) event.preventDefault();
+      const internal =
+        url.startsWith('http://localhost:3001') ||
+        url.startsWith('file://') ||
+        url.startsWith('about:');
+      if (internal) return;
+      event.preventDefault();
+      openExternalLink(url);
     });
 
   if (process.env.NODE_ENV === 'development') {
+    // A renderer that fails to start looks like a blank window with no output.
+    // Mirror its console into the terminal so a broken launch is visible here.
+    win.webContents.on('console-message', (...args) => {
+      const detail = args[0] && typeof args[0] === 'object' && 'message' in args[0] ? args[0] : null;
+      const level = detail ? detail.level : args[1];
+      const message = detail ? detail.message : args[2];
+      const source = detail ? detail.sourceId : args[4];
+      const line = detail ? detail.lineNumber : args[3];
+      const isError =
+        level === 'error' || level === 3 || level === 'warning' || level === 2;
+      if (isError) console.error(`[renderer:${level}] ${message} (${source}:${line})`);
+    });
+    win.webContents.on('did-fail-load', (_event, code, description, url) => {
+      console.error(`[renderer] failed to load ${url}: ${description} (${code})`);
+    });
+    win.webContents.on('render-process-gone', (_event, details) => {
+      console.error(`[renderer] process gone: ${details.reason}`);
+    });
+
     win.loadURL('http://localhost:3001');
     win.webContents.openDevTools();
   } else {

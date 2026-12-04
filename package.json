@@ -3,7 +3,7 @@
   "productName": "zine_ob",
   "description": "A local-first zine-style notes and drawing app.",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "main": "main.js",
   "scripts": {
@@ -13,8 +13,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "package": "electron-forge package",
-    "make": "electron-forge make"
+    "package": "npm run build && electron-forge package",
+    "make": "npm run build && electron-forge make"
   },
   "config": {
     "forge": "./forge.config.cjs"

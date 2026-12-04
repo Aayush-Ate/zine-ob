@@ -8,6 +8,7 @@ module.exports = {
       /^\/node_modules($|\/)/,
       /^\/src($|\/)/,
       /^\/server($|\/)/,
+      /^\/tools($|\/)/,
       /^\/vault($|\/)/,
       /^\/vaults($|\/)/,
       /^\/exports($|\/)/,
