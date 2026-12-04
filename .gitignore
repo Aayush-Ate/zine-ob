@@ -8,3 +8,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Machine-specific vault registry (absolute paths per install)
+.zine-vaults.json

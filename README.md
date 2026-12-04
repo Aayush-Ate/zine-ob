@@ -1,102 +1,84 @@
-# Zine - Personal Knowledge Management System
+# zine_ob
 
-A beautiful and powerful note-taking application built with React, TypeScript, and Tailwind CSS. Organize your life manuals, tech notes, and knowledge in distinct vaults with advanced features like AI-powered search, graph view, and export capabilities.
+A local-first notes and drawing app for the desktop. Markdown files on disk, an
+editorial reading page, a parallax backdrop, seven themes, and an Obsidian-style
+plugin shelf — built as an Electron app with React, TypeScript and Tailwind.
 
-## Features
+The look is the point: a note reads like a printed page (rules, kicker, serif
+display, measured line length), the paper behind it drifts as you scroll, and
+the theme you pick changes the frame, the rail, the diagrams and the art, not
+just the accent colour.
 
-- **Rich Text Editing**: Support for markdown with live preview
-- **Drawing Support**: Create and manage diagrams
-- **Plugin System**: Extend functionality with community plugins
-- **Vault Management**: Organize notes in multiple vaults
-- **Export Options**: Export to PDF, HTML and more
-- **AI-Powered Search**: Web search integration with multiple AI providers
-- **Graph View**: Visualize connections between notes
-- **Theme System**: Multiple themes including dark, light, and custom options
-- **Encryption**: Password protection and note encryption
-- **Responsive Design**: Works seamlessly on desktop and mobile
+## Requirements
 
-## Prerequisites
+- Node.js 20 or newer
+- macOS to package a desktop build (`electron-forge make`)
 
-- Node.js (version 16 or higher)
-- npm or yarn
+## Running it
 
-## Installation
-
-1. Clone the repository:
-   ```bash
-   git clone <repository-url>
-   cd zine-ob
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-3. Set up environment variables (optional):
-   ```bash
-   cp .env.example .env.local
-   # Add your API keys for AI-powered search
-   ```
-
-4. Run the development server:
-   ```bash
-   npm run dev
-   ```
-
-5. Open your browser and navigate to `http://localhost:3001`
-
-## Environment Variables
-
-For AI-powered search functionality, you can set these environment variables in `.env.local`:
-
-- `GEMINI_API_KEY`: Your Google Gemini API key
-- `OPENROUTER_API_KEY`: Your OpenRouter API key
-
-## Usage
-
-### Creating Notes
-- Click "New Document" in the sidebar
-- Use markdown syntax for formatting
-- Add tags for better organization
-
-### Managing Vaults
-- Create separate vaults for different projects
-- Import external vault folders
-- Share vaults with others
-
-### Using AI Search
-- Press `Cmd/Ctrl + K` to open search
-- Type your query and press Enter for web search
-- Configure AI provider in Settings
-
-### Export Options
-- Export notes as PDF or HTML
-- Choose between light and dark themes
-- Support for custom styling
-
-## Project Structure
-
-```
-zine-ob/
-src/
-  components/     # React components
-  lib/           # Utility functions and types
-  styles/        # CSS and styling
-  App.tsx        # Main application component
+```sh
+npm install
+npm run electron:dev   # Vite on :3001, then the Electron window
 ```
 
-## Contributing
+The window talks to the main process over IPC; nothing is served over the
+network, and the vault lives in the app's data directory
+(`~/Library/Application Support/zine_ob/vault-store` on macOS), as one Markdown
+file per note with YAML front matter.
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Submit a pull request
+`npm run dev` is the browser-only fallback: the same renderer, with a small
+Express server (`server/`) holding the vault under `vault/` and `vaults/`.
 
-## License
+## Building
 
-This project is open source and available under the [MIT License](LICENSE).
+```sh
+npm run package   # build the renderer, then an unpacked app
+npm run make      # build installers (zip on macOS)
+```
 
-## Support
+Both run `vite build` first; the packaged app loads `dist/index.html`.
 
-For support and questions, contact: aayushate@gmail.com
+## What is in it
+
+| Area | Where |
+|---|---|
+| Shell, routing, vaults, notes, exports | `src/App.tsx` |
+| Reading page (header, markdown, footer, paging) | `src/components/ZineLayout.tsx` |
+| Parallax backdrop | `src/components/ParallaxBackground.tsx` |
+| Animated constellation (three.js) | `src/components/ZineMotionBackdrop.tsx` |
+| Markdown editor | `src/components/NoteEditor.tsx` |
+| Search and AI ask | `src/components/SearchModal.tsx` |
+| Themes, palette, fonts | `src/components/ThemeSettings.tsx`, `src/index.css` |
+| Graphics | `src/components/ExcalidrawDrawing.tsx` |
+| Vault storage (IPC) | `main.js`, `preload.js` |
+| Vault storage (browser fallback) | `server/index.ts`, `server/vaultStore.ts` |
+| Markdown render rules and sanitising | `src/lib/noteMarkdown.ts`, `src/lib/sanitizeSchema.ts` |
+
+## Notes on the app
+
+- **Nothing leaves the machine.** AI search is opt-in and uses a key you enter
+  in Settings; Ollama is called on `localhost`; the plugin browser reads the
+  public Obsidian index from GitHub and installs metadata only, never code.
+- **Notes are the source of truth.** The editor writes Markdown with YAML front
+  matter, so any file can be edited outside the app and picked up again.
+- **Themes** set `--bg`, `--paper`, `--ink`, `--muted`, `--accent`, `--line` and
+  the rail's `--shell*` pair. A theme class goes on `<html>`; anything that
+  needs to know whether it is drawing on a dark surface reads it from there.
+- **Motion** respects `prefers-reduced-motion`: the backdrop holds still.
+- **Printing** goes through the OS dialog, and prints the reading pane only.
+
+## Keyboard
+
+| Shortcut | Does |
+|---|---|
+| `Cmd/Ctrl + K` | Search |
+| `Cmd/Ctrl + N` | New note |
+| `Cmd/Ctrl + S` | Save now |
+| `Cmd/Ctrl + P` | Print |
+| `Cmd/Ctrl + \` | Toggle the rail |
+
+## Credits
+
+Inspired by Obsidian's vault model and by Dan Hollick's *Making Software*.
+
+Contact: aayushate@gmail.com
