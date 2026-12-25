@@ -43,4 +43,4 @@ The Rust backend lives in `src-tauri/src/` (`main.rs` for IPC commands, `vault.r
 
 Dan Hollick's *Making Software* for the diagrams and editorial format, and Obsidian for the vault model and plugin index.
 
-Contact: aayushate@gmail.com
+
