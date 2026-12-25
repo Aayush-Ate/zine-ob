@@ -42,5 +42,7 @@ The Rust backend lives in `src-tauri/src/` (`main.rs` for IPC commands, `vault.r
 ## Credits
 
 Dan Hollick's *Making Software* for the diagrams and editorial format, and Obsidian for the vault model and plugin index.
+See it is just wanted to know how people work and see interest in notes app i personal make notes and keep it well just let me know what do you think about this app as such 
 
+I am always ready for negative or positive comments or issues for this and fork it build urs and let me know.
 
