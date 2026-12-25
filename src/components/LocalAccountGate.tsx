@@ -10,6 +10,7 @@ interface LocalAccountGateProps {
   onCreate: (profile: { name: string; email: string; password: string }) => Promise<void>;
   onLogin: (password: string) => Promise<void>;
   onReset?: () => void;
+  onCancel?: () => void;
 }
 
 export const LocalAccountGate: React.FC<LocalAccountGateProps> = ({
@@ -20,6 +21,7 @@ export const LocalAccountGate: React.FC<LocalAccountGateProps> = ({
   onCreate,
   onLogin,
   onReset,
+  onCancel,
 }) => {
   const isSetup = !account;
   const [name, setName] = useState(defaultName);
@@ -47,7 +49,7 @@ export const LocalAccountGate: React.FC<LocalAccountGateProps> = ({
 
     if (isSetup) {
       if (!name.trim() || !email.trim()) {
-        setError("Add your name and email to create the local account.");
+        setError("Add your name and email.");
         return;
       }
       if (password.length < 8) {
@@ -84,14 +86,14 @@ export const LocalAccountGate: React.FC<LocalAccountGateProps> = ({
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/20">
             {isSetup ? <KeyRound size={28} /> : <LockKeyhole size={28} />}
           </div>
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent">
-            Zine · Local Workspace
+          <p className="mb-2 text-[11px] font-bold text-accent">
+            Zine
           </p>
           <h1 className="font-serif text-3xl font-bold text-ink">
-            {isSetup ? "Create your local account" : "Unlock your workspace"}
+            {isSetup ? "Set a password" : "Unlock your workspace"}
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            Your account and Markdown vaults stay on this device. No cloud storage or remote login is used.
+            This hides your notes inside Zine. The Markdown files themselves are not encrypted.
           </p>
         </div>
 
@@ -123,12 +125,16 @@ export const LocalAccountGate: React.FC<LocalAccountGateProps> = ({
             </label>
           )}
 
-          {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600">{error}</p>}
+          {error && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-xs text-red-400">{error}</p>}
 
           <button type="submit" disabled={isBusy} className="primary-button flex w-full items-center justify-center gap-2 py-3 disabled:cursor-wait disabled:opacity-60">
-            {isBusy ? "Checking…" : isSetup ? "Create local account" : "Unlock workspace"}
+            {isBusy ? "Checking…" : isSetup ? "Turn on password lock" : "Unlock workspace"}
           </button>
         </form>
+
+        {isSetup && onCancel && (
+          <button type="button" onClick={onCancel} className="mt-4 w-full text-xs text-muted hover:text-ink">Cancel</button>
+        )}
 
         {!isSetup && onReset && (
           <div className="mt-4 text-center">

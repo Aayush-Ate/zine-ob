@@ -1,84 +1,46 @@
-# zine_ob — a local-first Markdown knowledge system
+# Zine
 
-A local-first notes and drawing app for the desktop. Markdown files on disk, an
-editorial reading page, a parallax backdrop, seven themes, and an Obsidian-style
-plugin shelf — built as an Electron app with React, TypeScript and Tailwind.
+A local-first Markdown notes app for macOS. It opens ordinary folders of `.md` files where they are, so the same vault works in Obsidian and Zine.
 
-The look is the point: a note reads like a printed page (rules, kicker, serif
-display, measured line length), the paper behind it drifts as you scroll, and
-the theme you pick changes the frame, the rail, the diagrams and the art, not
-just the accent colour.
+I built the first version myself about a year ago as an Electron app. That build was around 1 GB. This version is a rewrite in Rust with Tauri, made with AI assistance, and the DMG is about 7 MB.
 
-## Requirements
+## What it does
 
-- Node.js 20 or newer
-- macOS to package a desktop build (`electron-forge make`)
+- Edits Markdown files in place with YAML front matter. Changes from Obsidian, Finder or git are picked up when the window regains focus.
+- Reads notes as typeset pages: serif headlines, a quiet margin outline, maths via KaTeX, Mermaid diagrams, tables, tasks and callouts.
+- Exports an editorial or plain document to PDF (A4 or US Letter, 80–125% scale) and to a self-contained HTML file. The save dialog starts in Downloads.
+- Ships eight themes, a colour picker, and bundled fonts. Themes colour the sidebar and the page together.
+- Includes Excalidraw canvases saved into the vault, search, graph view, an Obsidian plugin browser, and an optional local password lock.
 
-## Running it
-
-```sh
-npm install
-npm run electron:dev   # Vite on :3001, then the Electron window
-```
-
-The window talks to the main process over IPC; nothing is served over the
-network, and the vault lives in the app's data directory
-(`~/Library/Application Support/zine_ob/vault-store` on macOS), as one Markdown
-file per note with YAML front matter.
-
-`npm run dev` is the browser-only fallback: the same renderer, with a small
-Express server (`server/`) holding the vault under `vault/` and `vaults/`.
+Notes stay on disk as plain Markdown. The password lock hides them inside Zine; it does not encrypt the files.
 
 ## Building
 
+Requires Node.js 20+, Rust, and Xcode command-line tools on macOS.
+
 ```sh
-npm run package   # build the renderer, then an unpacked app
-npm run make      # build installers (zip on macOS)
+npm install
+npm run app     # tauri dev
+npm run dmg     # builds src-tauri/target/release/bundle/dmg/Zine_0.2.0_aarch64.dmg
+npm test        # 18 Node tests + 10 Rust tests
 ```
 
-Both run `vite build` first; the packaged app loads `dist/index.html`.
+The Rust backend lives in `src-tauri/src/` (`main.rs` for IPC commands, `vault.rs` for file operations, `pdf.rs` for printing). The React frontend is in `src/`.
 
-## What is in it
+## Shortcuts
 
-| Area | Where |
+| Shortcut | Action |
 |---|---|
-| Shell, routing, vaults, notes, exports | `src/App.tsx` |
-| Reading page (header, markdown, footer, paging) | `src/components/ZineLayout.tsx` |
-| Parallax backdrop | `src/components/ParallaxBackground.tsx` |
-| Animated constellation (three.js) | `src/components/ZineMotionBackdrop.tsx` |
-| Markdown editor | `src/components/NoteEditor.tsx` |
-| Search and AI ask | `src/components/SearchModal.tsx` |
-| Themes, palette, fonts | `src/components/ThemeSettings.tsx`, `src/index.css` |
-| Graphics | `src/components/ExcalidrawDrawing.tsx` |
-| Vault storage (IPC) | `main.js`, `preload.js` |
-| Vault storage (browser fallback) | `server/index.ts`, `server/vaultStore.ts` |
-| Markdown render rules and sanitising | `src/lib/noteMarkdown.ts`, `src/lib/sanitizeSchema.ts` |
-
-## Notes on the app
-
-- **Nothing leaves the machine.** AI search is opt-in and uses a key you enter
-  in Settings; Ollama is called on `localhost`; the plugin browser reads the
-  public Obsidian index from GitHub and installs metadata only, never code.
-- **Notes are the source of truth.** The editor writes Markdown with YAML front
-  matter, so any file can be edited outside the app and picked up again.
-- **Themes** set `--bg`, `--paper`, `--ink`, `--muted`, `--accent`, `--line` and
-  the rail's `--shell*` pair. A theme class goes on `<html>`; anything that
-  needs to know whether it is drawing on a dark surface reads it from there.
-- **Motion** respects `prefers-reduced-motion`: the backdrop holds still.
-- **Printing** goes through the OS dialog, and prints the reading pane only.
-
-## Keyboard
-
-| Shortcut | Does |
-|---|---|
-| `Cmd/Ctrl + K` | Search |
-| `Cmd/Ctrl + N` | New note |
-| `Cmd/Ctrl + S` | Save now |
-| `Cmd/Ctrl + P` | Print |
-| `Cmd/Ctrl + \` | Toggle the rail |
+| `⌘K` | Search |
+| `⌘N` | New note |
+| `⌘E` | Switch Write / Read |
+| `⌘S` | Save now |
+| `⌘P` | Print |
+| `⌘,` | Settings |
+| `⌘\` | Toggle the sidebar |
 
 ## Credits
 
-Inspired by Obsidian's vault model and by Dan Hollick's *Making Software*.
+Dan Hollick's *Making Software* for the diagrams and editorial format, and Obsidian for the vault model and plugin index.
 
 Contact: aayushate@gmail.com

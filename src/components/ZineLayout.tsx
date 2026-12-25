@@ -1,361 +1,226 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Note, Plugin } from '../lib/types';
-import { motion } from 'motion/react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { PrismAsyncLight as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { oneLight, vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import 'katex/dist/katex.min.css';
 import { render } from 'pele';
-import { ParallaxBackground } from './ParallaxBackground';
+import { Note, Plugin, Vault } from '../lib/types';
+import { splitFrontmatter } from '../lib/frontmatter';
+import { NOTE_LINK, findAttachment, noteFinder, remarkObsidian, wikiLinks } from '../lib/obsidian';
 import { normalizeNoteMarkdown } from '../lib/noteMarkdown';
-import { ZineMotionBackdrop } from './ZineMotionBackdrop';
 import { noteSchema } from '../lib/sanitizeSchema';
-import { useIsDark } from '../lib/theme';
+import { isDarkColor, useIsDark } from '../lib/theme';
+import { ParallaxBackground } from './ParallaxBackground';
 
 interface ZineLayoutProps {
   note: Note;
+  notes: Note[];
+  vault?: Vault;
+  attachments: string[];
   plugins: Plugin[];
-  notes?: Note[];
-  isStatic?: boolean;
-  onShare?: () => void;
-  onExport?: () => void;
-  onPrint?: () => void;
-  pageIndex?: number;
-  pageCount?: number;
-  onPreviousPage?: () => void;
-  onNextPage?: () => void;
-  containerRef?: React.RefObject<HTMLDivElement | null>;
+  onOpenLink: (target: string) => void;
+  onSelectNote: (id: string) => void;
+  onShare: () => void;
+  onExport: () => void;
+  onPrint: () => void;
+  containerRef: React.RefObject<HTMLDivElement | null>;
 }
 
-const PeleChart = ({ code, isDark }: { code: string; isDark: boolean }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [svg, setSvg] = useState<string | null>(null);
-  const [error, setError] = useState<Error | null>(null);
+/** Give boxes with their own fill a label colour that reads on it, in any theme. */
+const legible = (svg: string) => {
+  const style = getComputedStyle(document.documentElement);
+  const paper = style.getPropertyValue("--paper").trim() || "#ffffff";
+  const ink = style.getPropertyValue("--ink").trim() || "#1a1a1a";
+  return svg.replace(/(style="[^"]*fill:(#[0-9a-f]{3,6})\b[^"]*"\/>\s*<text class="pele-label")(?![^>]*fill)/gi, (_, head, fill) =>
+    `${head} fill="${isDarkColor(fill) ? paper : ink}"`);
+};
 
-  useEffect(() => {
-    setError(null);
-    if (!ref.current) return;
+const PeleChart = ({ code }: { code: string }) => {
+  const result = useMemo(() => {
     try {
-      const { svg: svgString } = render(code);
-      setSvg(svgString);
+      return { svg: legible(render(code).svg) };
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
-      setSvg(null);
+      return { error: err instanceof Error ? err.message : String(err) };
     }
   }, [code]);
 
-  if (error) {
+  if (result.error !== undefined) {
     return (
-      <div className="mermaid flex justify-center my-8 rounded-xl border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-        Diagram error: {error.message}
-      </div>
+      <figure className="diagram-error">
+        <figcaption>This diagram could not be drawn: {result.error}</figcaption>
+        <pre>{code}</pre>
+      </figure>
     );
   }
-
-  const peleStyle: React.CSSProperties & Record<string, string> = {
-    '--pele-bg': 'transparent',
-    '--pele-fg': isDark ? '#e5e5e5' : '#111827',
-    '--pele-line': isDark ? '#e5e5e5' : '#111827',
-  };
-
-  return (
-    <div
-      className="pele mermaid flex justify-center my-8"
-      ref={ref}
-      style={peleStyle}
-      dangerouslySetInnerHTML={{ __html: svg ?? '' }}
-    />
-  );
+  return <div className="pele mermaid" dangerouslySetInnerHTML={{ __html: result.svg ?? '' }} />;
 };
 
 const DataviewBlock = ({ notes }: { notes: Note[] }) => (
-  <div className="my-8 overflow-hidden rounded-xl border border-line bg-bg/40">
-    <div className="border-b border-line px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-muted">Dataview · local notes</div>
-    <table className="w-full border-collapse text-sm"><thead className="border-b border-line bg-bg/60"><tr><th className="px-4 py-3 text-left">Note</th><th className="px-4 py-3 text-left">Updated</th><th className="px-4 py-3 text-left">Tags</th></tr></thead><tbody>{notes.slice(0, 20).map((item) => <tr key={item.id} className="border-b border-line/50 last:border-0"><td className="px-4 py-3 font-medium">{item.title}</td><td className="px-4 py-3 text-muted">{item.date}</td><td className="px-4 py-3 text-muted">{item.tags.filter((tag) => tag !== "Draft").join(", ") || "—"}</td></tr>)}</tbody></table>
-  </div>
+  <table>
+    <thead><tr><th>Note</th><th>Updated</th><th>Tags</th></tr></thead>
+    <tbody>
+      {notes.slice(0, 20).map((item) => (
+        <tr key={item.id}><td>{item.title}</td><td>{item.date}</td><td>{item.tags.join(', ')}</td></tr>
+      ))}
+    </tbody>
+  </table>
 );
 
 const KanbanBlock = ({ code }: { code: string }) => {
+  const items = (lines: string[]) =>
+    lines.filter((line) => line.trim()).map((line) => line.replace(/^\s*(?:[-*]|\d+\.)\s+(?:\[[ xX]\]\s*)?/, ''));
   const columns = code.split(/^##\s+/m).slice(1).map((section) => {
-    const [title, ...lines] = section.split("\n");
-    return { title: title.trim() || "Board", items: lines.filter((line) => /^\s*(?:[-*]|\d+\.)\s+/.test(line)).map((line) => line.replace(/^\s*(?:[-*]|\d+\.)\s+/, "").replace(/^\[[ xX]\]\s*/, "")) };
+    const [title, ...lines] = section.split('\n');
+    return { title: title.trim() || 'Board', items: items(lines) };
   });
-  const fallback = columns.length ? columns : [{ title: "Backlog", items: code.split("\n").filter(Boolean) }];
-  return <div className="my-8 grid gap-4 md:grid-cols-3">{fallback.map((column) => <div key={column.title} className="rounded-xl border border-line bg-bg/40 p-4"><h3 className="!mt-0 !text-base">{column.title}</h3><div className="space-y-2">{(column.items.length ? column.items : ["No cards yet"]).map((item, index) => <div key={`${item}-${index}`} className="rounded-lg border border-line bg-paper px-3 py-2 text-sm">{item}</div>)}</div></div>)}</div>;
+  return (
+    <div className="kanban">
+      {(columns.length ? columns : [{ title: 'Backlog', items: items(code.split('\n')) }]).map((column) => (
+        <section key={column.title}>
+          <h4>{column.title}</h4>
+          {column.items.map((item, index) => <div key={index}>{item}</div>)}
+        </section>
+      ))}
+    </div>
+  );
 };
 
-const formatRelativeTime = (iso?: string) => {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  const diffMs = d.getTime() - Date.now();
-  const diffSec = Math.round(diffMs / 1000);
+const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  const abs = Math.abs(diffSec);
-  if (abs < 60) return rtf.format(Math.round(diffSec), "second");
-  const diffMin = Math.round(diffSec / 60);
-  if (Math.abs(diffMin) < 60) return rtf.format(diffMin, "minute");
-  const diffHr = Math.round(diffMin / 60);
-  if (Math.abs(diffHr) < 24) return rtf.format(diffHr, "hour");
-  const diffDay = Math.round(diffHr / 24);
-  return rtf.format(diffDay, "day");
-};
+function editedAgo(iso: string) {
+  let value = (Date.parse(iso) - Date.now()) / 1000;
+  for (const [unit, size] of [['second', 60], ['minute', 60], ['hour', 24], ['day', 30], ['month', 12]] as const) {
+    if (Math.abs(value) < size) return relativeTime.format(Math.round(value), unit);
+    value /= size;
+  }
+  return relativeTime.format(Math.round(value), 'year');
+}
 
-export const ZineLayout: React.FC<ZineLayoutProps> = ({ 
-  note, 
-  plugins, 
-  notes = [note],
-  isStatic = false,
-  onShare,
-  onExport,
-  onPrint,
-  pageIndex,
-  pageCount,
-  onPreviousPage,
-  onNextPage,
-  containerRef
+export const ZineLayout: React.FC<ZineLayoutProps> = ({
+  note, notes, vault, attachments, plugins, onOpenLink, onSelectNote, onShare, onExport, onPrint, containerRef,
 }) => {
-  const readingTime = Math.ceil(note.content.split(/\s+/).length / 200);
-  const editedAgo = formatRelativeTime(note.updatedAt);
-  const isMermaidEnabled = plugins.find(p => p.id === 'mermaid-diagrams')?.active;
-  // Math renders unconditionally (Obsidian behavior); plugin flag kept for possible future gating.
-  const isMathEnabled = plugins.find(p => p.id === 'mathjax')?.active ?? true;
-
+  const isDark = useIsDark();
   const isEditorial = note.layoutType === 'editorial';
-  const isDark = useIsDark(note.id);
+  // Typing stays responsive in long notes: the page catches up when it can.
+  const content = useDeferredValue(note.content);
+  const { body, repeatsTitle } = useMemo(() => {
+    const text = splitFrontmatter(content).body;
+    const heading = text.match(/^\s*#\s+(.+)/)?.[1].trim().toLowerCase();
+    return { body: normalizeNoteMarkdown(text), repeatsTitle: heading === note.title.trim().toLowerCase() };
+  }, [content, note.title]);
+  const minutes = Math.max(1, Math.ceil(body.split(/\s+/).length / 200));
 
-  const renderContent = () => {
-    return (
-      <div className={`markdown-body zine-body ${isEditorial ? 'layout-editorial' : 'layout-minimal'}`}>
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkMath]}
-          rehypePlugins={[rehypeKatex, rehypeRaw, [rehypeSanitize, noteSchema]]}
-          components={{
-            h1: ({ children }) => <h1 className={`${isEditorial ? 'text-6xl text-center mb-12' : 'text-3xl text-left mb-6'} font-serif font-bold mt-12 text-ink`}>{children}</h1>,
-            h2: ({ children }) => <h2 className={`${isEditorial ? 'text-3xl text-center mb-8' : 'text-2xl text-left mb-4'} font-serif font-bold mt-10 text-ink`}>{children}</h2>,
-            h3: ({ children }) => <h3 className={`${isEditorial ? 'text-2xl mb-6' : 'text-xl mb-3'} font-serif font-bold mt-8 text-ink`}>{children}</h3>,
-            p: ({ children }) => <p className={`${isEditorial ? 'text-lg text-center leading-relaxed' : 'text-base text-left leading-normal'} mb-6 text-ink/80`}>{children}</p>,
-            ul: ({ children }) => <ul className={`list-disc pl-6 mb-6 space-y-2 text-ink/80 ${isEditorial ? 'flex flex-col items-center' : ''}`}>{children}</ul>,
-            ol: ({ children }) => <ol className={`list-decimal pl-6 mb-6 space-y-2 text-ink/80 ${isEditorial ? 'flex flex-col items-center' : ''}`}>{children}</ol>,
-            li: ({ children }) => <li className="leading-relaxed">{children}</li>,
-            blockquote: ({ children }) => (
-              <blockquote className={`${isEditorial ? 'text-xl text-center border-y border-x-0 py-8 px-0' : 'border-l-4 pl-6 py-2'} border-accent my-12 italic text-ink/70 bg-accent/5 rounded-lg`}>
-                {children}
-              </blockquote>
-            ),
-            code: ({ node, inline, className, children, ...props }: any) => {
-              const match = /language-(\w+)/.exec(className || '');
-              const codeString = String(children).replace(/\n$/, '');
-              
-              if (!inline && match && match[1] === 'mermaid' && isMermaidEnabled) {
-                return <PeleChart code={codeString} isDark={isDark} />;
-              }
+  const active = (id: string) => Boolean(plugins.find((plugin) => plugin.id === id)?.active);
+  const mermaid = active('mermaid-diagrams');
+  const dataview = active('dataview');
+  const kanban = active('kanban');
 
-              if (!inline && match && match[1] === 'dataview' && plugins.some((plugin) => plugin.id === 'dataview' && plugin.active)) {
-                return <DataviewBlock notes={notes} />;
-              }
+  const article = useMemo(() => (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm, remarkMath, remarkObsidian]}
+      // KaTeX runs last: sanitising its output would delete the SVG roots, arrows and braces.
+      rehypePlugins={[rehypeRaw, [rehypeSanitize, noteSchema], rehypeKatex]}
+      components={{
+        pre: ({ children }) => <>{children}</>,
+        code: ({ className, children, node }: any) => {
+          const code = String(children).replace(/\n$/, '');
+          const language = /language-([\w+#-]+)/.exec(className || '')?.[1];
+          // Fenced code always spans a line of its own; inline code never does.
+          if (!language && node?.position?.start.line === node?.position?.end.line) return <code>{children}</code>;
+          if (language === 'mermaid' && mermaid) return <PeleChart code={code} />;
+          if (language === 'dataview' && dataview) return <DataviewBlock notes={notes.filter((item) => item.vaultId === note.vaultId)} />;
+          if (language === 'kanban' && kanban) return <KanbanBlock code={code} />;
+          return (
+            <SyntaxHighlighter
+              language={language ?? 'text'}
+              style={isDark ? vscDarkPlus : oneLight}
+              customStyle={{ background: 'var(--code)', margin: 0, padding: '1rem 1.15rem', fontSize: 13, textShadow: 'none' }}
+              codeTagProps={{ style: { fontFamily: 'var(--font-mono)', background: 'none', textShadow: 'none' } }}
+            >
+              {code}
+            </SyntaxHighlighter>
+          );
+        },
+        table: ({ children }) => <div className="table-scroll"><table>{children}</table></div>,
+        a: ({ href = '', children }) =>
+          href.startsWith(NOTE_LINK) ? (
+            <a href={href} className="wikilink" onClick={(event) => {
+              event.preventDefault();
+              onOpenLink(decodeURIComponent(href.slice(NOTE_LINK.length)));
+            }}>{children}</a>
+          ) : (
+            <a href={href} onClick={(event) => {
+              // Plain relative links to notes, as in [text](other.md).
+              if (/^[a-z][\w+.-]*:/i.test(href)) return;
+              event.preventDefault();
+              if (href.startsWith('#')) document.getElementById(`user-content-${href.slice(1)}`)?.scrollIntoView({ block: 'center' });
+              else onOpenLink(decodeURIComponent(href));
+            }}>{children}</a>
+          ),
+        img: ({ src = '', alt, width }: any) => {
+          if (/^(https?|data|blob):/i.test(src)) return <img src={src} alt={alt ?? ''} width={width} loading="lazy" />;
+          const path = vault && findAttachment(src, note.path, attachments);
+          if (!path) return <span className="missing">Image not found: {src}</span>;
+          return <img src={convertFileSrc(`${vault.dir}/${path}`)} alt={alt ?? ''} width={width} loading="lazy" />;
+        },
+      }}
+    >
+      {body}
+    </ReactMarkdown>
+    // Other notes only matter to dataview blocks; retyping one should not redraw this page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [body, isDark, mermaid, dataview, kanban, vault, attachments, note.id, onOpenLink]);
 
-              if (!inline && match && match[1] === 'kanban' && plugins.some((plugin) => plugin.id === 'kanban' && plugin.active)) {
-                return <KanbanBlock code={codeString} />;
-              }
-
-              if (!inline && match) {
-                return (
-                  <div className="my-8 rounded-xl overflow-hidden shadow-lg border border-line">
-                    <SyntaxHighlighter
-                      style={vscDarkPlus as any}
-                      language={match[1]}
-                      PreTag="div"
-                      {...props}
-                    >
-                      {codeString}
-                    </SyntaxHighlighter>
-                  </div>
-                );
-              }
-
-              // Check if it's a short single-line code that should be inline-style
-              const isShortCode = !codeString.includes('\n') && codeString.length < 50;
-              
-              if (inline || isShortCode) {
-                return (
-                  <code className="bg-accent/10 px-1.5 py-0.5 rounded font-mono text-xs text-accent whitespace-nowrap" {...props}>
-                    {children}
-                  </code>
-                );
-              }
-
-              return (
-                <pre className="bg-ink/5 border border-line/50 text-ink px-4 py-3 rounded-lg font-mono text-sm overflow-x-auto my-4 shadow-md">
-                  <code className={className} {...props}>
-                    {children}
-                  </code>
-                </pre>
-              );
-            },
-            hr: () => <hr className="my-12 border-line" />,
-            table: ({ children }) => (
-              <div className="overflow-x-auto my-6">
-                <table className="w-full border-collapse text-sm">
-                  {children}
-                </table>
-              </div>
-            ),
-            thead: ({ children }) => <thead className="bg-bg/50 border-b border-line">{children}</thead>,
-            tbody: ({ children }) => <tbody>{children}</tbody>,
-            tr: ({ children }) => <tr className="border-b border-line/50">{children}</tr>,
-            a: ({ href, children }) => (
-              <a 
-                href={href} 
-                className="text-accent underline hover:opacity-80 transition-opacity"
-              >
-                {children}
-              </a>
-            ),
-            td: ({ children }) => <td className="px-4 py-3 text-ink/80">{children}</td>,
-            img: ({ src, alt }) => (
-              <div className="my-12 flex flex-col items-center">
-                <img 
-                  src={src} 
-                  alt={alt} 
-                  className="rounded-2xl shadow-2xl max-w-full h-auto border border-line"
-                  referrerPolicy="no-referrer"
-                />
-                {alt && <span className="mt-4 text-xs text-muted italic font-serif">{alt}</span>}
-              </div>
-            ),
-          }}
-        >
-          {normalizeNoteMarkdown(note.content)}
-        </ReactMarkdown>
-      </div>
-    );
-  };
-
-  const HeaderTag = isStatic ? 'header' : motion.header;
-  const MainTag = isStatic ? 'main' : motion.main;
+  const [backlinks, setBacklinks] = useState<Note[]>([]);
+  const settledNotes = useDeferredValue(notes);
+  useEffect(() => {
+    const find = noteFinder(settledNotes);
+    setBacklinks(settledNotes.filter((other) =>
+      other.vaultId === note.vaultId && other.id !== note.id &&
+      wikiLinks(other).some((target) => find(target, other.vaultId)?.id === note.id)));
+  }, [settledNotes, note.id, note.vaultId]);
 
   return (
-    <div className="cartesian-reading-surface relative min-h-full">
-      <ZineMotionBackdrop seed={note.title.length + 3} isDark={isDark} />
+    <div className="page-surface">
       <ParallaxBackground note={note} containerRef={containerRef} />
-      <div className={`cartesian-page relative mx-auto transition-all duration-700 ${isEditorial ? (isStatic ? 'max-w-5xl' : 'max-w-4xl') : (isStatic ? 'max-w-4xl' : 'max-w-3xl')}`}>
-        <div className="cartesian-page-rule cartesian-page-rule-top" />
-        <div className={`relative z-10 mx-auto transition-all duration-700 ${isEditorial ? (isStatic ? 'py-16 px-16' : 'py-24 px-12') : (isStatic ? 'py-10 px-12' : 'py-12 px-8')}`}>
-        {/* Header Metadata */}
-        <HeaderTag 
-          {...(!isStatic ? {
-            initial: { opacity: 0, y: 20 },
-            animate: { opacity: 1, y: 0 }
-          } : {})}
-          className={`cartesian-note-header mb-16 ${isEditorial ? 'text-center' : 'text-left'}`}
-        >
-          <div className={`cartesian-kicker flex items-center gap-3 mb-6 text-[10px] font-bold uppercase tracking-[0.3em] text-accent ${isEditorial ? 'justify-center' : ''}`}>
-            <span>{note.date}</span>
-            <span className="w-1 h-1 rounded-full bg-accent/30" />
-            <span>{readingTime} min read</span>
-            {editedAgo && (
-              <>
-                <span className="w-1 h-1 rounded-full bg-accent/30" />
-                <span className="text-accent/80">Edited {editedAgo}</span>
-              </>
-            )}
-          </div>
-          
-          <h1 className={`${isEditorial ? 'text-4xl md:text-5xl mb-8' : 'text-3xl mb-4'} cartesian-title font-serif font-bold text-ink leading-tight`}>
-            {note.title}
-          </h1>
-          
-          <div className={`flex flex-wrap gap-2 ${isEditorial ? 'justify-center' : ''}`}>
-            {note.tags.filter(tag => tag !== "Draft").map(tag => (
-              <span key={tag} className="cartesian-tag px-3 py-1 bg-accent/5 text-accent text-[10px] font-bold uppercase tracking-widest rounded-full border border-accent/10">
-                #{tag}
-              </span>
+      <article className={`page ${isEditorial ? 'page-editorial' : ''}`}>
+        <header className="page-header">
+          <p className="page-kicker">
+            <span>{note.date}</span><span>{minutes} min read</span><span>Edited {editedAgo(note.updatedAt)}</span>
+          </p>
+          {!repeatsTitle && <h1>{note.title}</h1>}
+          {note.tags.length > 0 && (
+            <p className="page-tags">{note.tags.map((tag) => <span key={tag}>#{tag}</span>)}</p>
+          )}
+        </header>
+
+        <div className="zine-body">{article}</div>
+
+        {backlinks.length > 0 && (
+          <nav className="backlinks" aria-label="Notes that link here">
+            <h2>{backlinks.length === 1 ? '1 note links here' : `${backlinks.length} notes link here`}</h2>
+            {backlinks.map((other) => (
+              <button key={other.id} type="button" onClick={() => onSelectNote(other.id)}>
+                {other.title}<small>{other.path.split('/').slice(0, -1).join(' / ')}</small>
+              </button>
             ))}
-          </div>
-        </HeaderTag>
-
-        {/* Content */}
-        <MainTag
-          {...(!isStatic ? {
-            initial: { opacity: 0 },
-            animate: { opacity: 1 },
-            transition: { delay: 0.2 }
-          } : {})}
-        >
-          {renderContent()}
-        </MainTag>
-
-        {(onPreviousPage || onNextPage) && (
-          <div className="cartesian-page-controls" aria-label="Note navigation">
-            <button type="button" onClick={onPreviousPage} disabled={!onPreviousPage} aria-label="Previous note">
-              ← PREVIOUS
-            </button>
-            <span>{String((pageIndex ?? 0) + 1).padStart(2, '0')} / {String(pageCount ?? 0).padStart(2, '0')}</span>
-            <button type="button" onClick={onNextPage} disabled={!onNextPage} aria-label="Next note">
-              NEXT →
-            </button>
-          </div>
+          </nav>
         )}
 
-        {/* Footer */}
-        <footer className={`cartesian-note-footer mt-24 pt-12 border-t border-line flex flex-col gap-8 no-print ${isEditorial ? 'items-center text-center' : ''}`}>
-          <div className="flex items-center gap-4">
-            <div className="cartesian-mark w-12 h-12 rounded-full bg-accent/10 flex items-center justify-center text-accent font-serif text-xl italic">
-              Z/
-            </div>
-            <div className="text-left">
-              <p className="text-sm font-bold text-ink">zine-ob</p>
-              <p className="text-xs text-muted">Crafted with precision.</p>
-            </div>
-          </div>
-          
-          <div className="flex gap-6">
-            <button 
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                console.log('Share clicked');
-                onShare?.();
-              }}
-              className="text-[10px] font-bold uppercase tracking-widest text-muted hover:text-accent transition-colors cursor-pointer"
-            >
-              Share
-            </button>
-            <button 
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                console.log('Export clicked');
-                onExport?.();
-              }}
-              className="text-[10px] font-bold uppercase tracking-widest text-muted hover:text-accent transition-colors cursor-pointer"
-            >
-              Export
-            </button>
-            <button 
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                console.log('Print clicked');
-                onPrint?.();
-              }}
-              className="text-[10px] font-bold uppercase tracking-widest text-muted hover:text-accent transition-colors cursor-pointer"
-            >
-              Print
-            </button>
-          </div>
+        <footer className="page-footer">
+          <span className="page-mark" aria-hidden="true">Z/</span>
+          <span className="flex-1"><b>zine-ob</b></span>
+          <button type="button" onClick={onShare}>Save a copy</button>
+          <button type="button" onClick={onExport}>Export PDF</button>
+          <button type="button" onClick={onPrint}>Print</button>
         </footer>
-          <div className="cartesian-page-rule cartesian-page-rule-bottom" />
-          <div className="cartesian-page-caption" aria-hidden="true">ZINE/OB · LOCAL KNOWLEDGE SYSTEM</div>
-        </div>
-      </div>
+      </article>
     </div>
   );
 };

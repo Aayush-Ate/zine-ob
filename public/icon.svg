@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="zine_ob Z mark">
-  <rect width="512" height="512" rx="112" fill="#0f1115"/>
-  <path d="M132 132h250L180 380h214" fill="none" stroke="#f8f4e8" stroke-width="58" stroke-linecap="square" stroke-linejoin="round"/>
-  <path d="M132 132h250" stroke="#6968E3" stroke-width="18" stroke-linecap="square"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232838"/><stop offset="1" stop-color="#0d1018"/></linearGradient></defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#g)"/>
+  <path d="M306 100v824M512 100v824M718 100v824M100 306h824M100 512h824M100 718h824" stroke="#6967ec" stroke-opacity=".22" stroke-width="3"/>
+  <path d="M598 394H718V400L434 630H718V730H306V624Z" fill="#f1eee6"/>
+  <path d="M306 294H718V394H306Z" fill="#6967ec"/>
 </svg>

@@ -56,7 +56,7 @@ export const VaultLockModal: React.FC<VaultLockModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[180] flex items-center justify-center bg-ink/40 p-6 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[180] flex items-center justify-center bg-black/50 p-6 backdrop-blur-sm">
       <div className="w-full max-w-sm rounded-3xl border border-line bg-paper p-7 shadow-2xl">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 text-accent">

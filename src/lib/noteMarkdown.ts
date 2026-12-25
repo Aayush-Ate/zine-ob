@@ -9,35 +9,21 @@
  * always renders clean markdown, matching what the user visually intended.
  */
 
-/** Remove dangling `](…)` fragments not paired with an opening `[`. */
+/** Remove dangling `](url)` fragments that no `[` opened, outside code blocks. */
 function stripOrphanLinkClosers(md: string): string {
+  let fenced = false;
   return md
     .split("\n")
     .map((line) => {
-      // Track bracket state within the line: a `](` only closes a link if an
-      // unclosed `[` precedes it on the same logical text flow.
-      let out = "";
-      let openBracket = false;
-      for (let i = 0; i < line.length; i += 1) {
-        const ch = line[i];
-        if (ch === "[" && !openBracket) {
-          openBracket = true;
-          out += ch;
-        } else if (ch === "]" && openBracket) {
-          openBracket = false;
-          out += ch;
-        } else if (ch === "]" && !openBracket) {
-          // Orphan closer — drop it and any link tail that follows.
-          const rest = line.slice(i);
-          const tailMatch = rest.match(/^\]\((?:https?:\/\/)?[^)\s]*\)/);
-          if (tailMatch) {
-            i += tailMatch[0].length - 1;
-          }
-        } else {
-          out += ch;
-        }
-      }
-      return openBracket ? out : out;
+      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+      if (fenced || !line.includes("](")) return line;
+      let depth = 0;
+      return line.replace(/\[|\]\((?:https?:\/\/)?[^)\s]*\)|\]/g, (token) => {
+        if (token === "[") depth += 1;
+        else if (depth > 0) depth -= 1;
+        else if (token !== "]") return "";
+        return token;
+      });
     })
     .join("\n");
 }
@@ -70,11 +56,27 @@ function dedupeAdjacentTables(md: string): string {
   return lines.filter((_, idx) => !drop.includes(idx)).join("\n");
 }
 
+/** Obsidian centres a `$$…$$` that has its own line; remark-math needs the fences on separate lines. */
+function openDisplayMath(md: string): string {
+  let fenced = false;
+  return md
+    .split("\n")
+    .map((line) => {
+      if (/^\s*(?:>\s*)*(```|~~~)/.test(line)) fenced = !fenced;
+      const math = !fenced && /^((?:\s*>)*\s*)\$\$(?!\$)(.+?)\$\$\s*$/.exec(line);
+      if (!math || math[2].includes("$$")) return line;
+      const [, lead, body] = math;
+      return [`${lead}$$`, `${lead}${body}`, `${lead}$$`].join("\n");
+    })
+    .join("\n");
+}
+
 /** Public entry: normalize a note's markdown before it reaches the preview. */
 export function normalizeNoteMarkdown(content: string): string {
   if (!content) return content;
   let out = stripOrphanLinkClosers(content);
   out = repairListWrappedHeadings(out);
   out = dedupeAdjacentTables(out);
+  out = openDisplayMath(out);
   return out;
 }

@@ -23,11 +23,9 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": [
-    "node_modules",
-    "dist",
-    "build",
-    "out",
-    "exports"
+  "include": [
+    "src",
+    "tests",
+    "vite.config.ts"
   ]
 }

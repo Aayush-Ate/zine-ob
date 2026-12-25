@@ -43,7 +43,12 @@ const KATEX_TAGS = [
   "none",
 ];
 
-const CLASS_AND_STYLE = ["className", "style"];
+// Reject CSS that can beacon to a remote host or cover the interface.
+const SAFE_STYLE = [
+  "style",
+  /^(?!.*(?:url\s*\(|expression\s*\(|@import|image-set\s*\(|position\s*:\s*(?:fixed|absolute)))/is,
+];
+const CLASS_AND_STYLE = ["className", SAFE_STYLE];
 
 const mathAttributes = Object.fromEntries(
   KATEX_TAGS.filter((tag) => tag !== "math" && tag !== "annotation" && tag !== "mspace").map(
@@ -53,12 +58,15 @@ const mathAttributes = Object.fromEntries(
 
 export const noteSchema = {
   ...defaultSchema,
-  tagNames: [...(defaultSchema.tagNames ?? []), "mark", "u", ...KATEX_TAGS],
+  tagNames: [...(defaultSchema.tagNames ?? []).filter((tag) => tag !== "picture" && tag !== "source"), "mark", "u", ...KATEX_TAGS],
   attributes: {
     ...(defaultSchema.attributes ?? {}),
     ...mathAttributes,
     span: [...(defaultSchema.attributes?.span ?? []), ...CLASS_AND_STYLE],
-    div: [...(defaultSchema.attributes?.div ?? []), ...CLASS_AND_STYLE],
+    div: [...(defaultSchema.attributes?.div ?? []), ...CLASS_AND_STYLE, "dataCallout"],
+    details: ["className", "dataCallout", "open"],
+    summary: ["className"],
+    code: [["className", /^language-./, "math-inline", "math-display"]],
     mark: ["className"],
     math: [...CLASS_AND_STYLE, "xmlns", "display"],
     annotation: ["encoding"],

@@ -4,7 +4,18 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
 import type { Note } from "../lib/types";
 import { buildDrawingContent, parseDrawingMeta } from "../lib/drawingEmbed";
+import { splitFrontmatter } from "../lib/frontmatter";
+import { saveFile } from "../lib/desktop";
 import { Download, Save, Trash2 } from "lucide-react";
+
+// Fonts ship with the app (public/excalidraw); the default is a CDN the CSP blocks.
+// shortcut: the 12 MB CJK face is left out, add it if drawings need Chinese or Japanese text.
+declare global {
+  interface Window {
+    EXCALIDRAW_ASSET_PATH?: string | string[];
+  }
+}
+window.EXCALIDRAW_ASSET_PATH = `${window.location.origin}/excalidraw/`;
 
 interface ExcalidrawDrawingProps {
   note: Note;
@@ -40,7 +51,7 @@ export const ExcalidrawDrawing: React.FC<ExcalidrawDrawingProps> = ({
   const [saveState, setSaveState] = useState<"saved" | "saving" | "dirty">("saved");
 
   const initialData = useMemo(() => {
-    const meta = parseDrawingMeta(note.content);
+    const meta = parseDrawingMeta(splitFrontmatter(note.content).body);
     const jsonStart = meta.sceneJson.indexOf("{");
     if (jsonStart < 0) {
       return { elements: [], appState: {}, files: {}, resolvedLink: meta.linkedNoteId || linkedNoteId };
@@ -70,11 +81,11 @@ export const ExcalidrawDrawing: React.FC<ExcalidrawDrawingProps> = ({
       const files = excalidrawApi.getFiles();
       const linkId = initialData.resolvedLink;
 
-      const content = buildDrawingContent(linkId, {
+      const content = splitFrontmatter(note.content).head + buildDrawingContent(linkId, {
         elements,
         appState: {
           ...normalizeExcalidrawAppState(appState as unknown as Record<string, unknown>),
-          viewBackgroundColor: theme === "light" ? "#F2F0EA" : "#1e1e1e",
+          viewBackgroundColor: theme === "light" ? "#f4f1ea" : "#11151e",
           theme: theme === "light" ? "light" : "dark",
           zenModeEnabled: false,
           viewModeEnabled: false,
@@ -115,6 +126,7 @@ export const ExcalidrawDrawing: React.FC<ExcalidrawDrawingProps> = ({
     setSaveState("dirty");
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
       setSaveState("saving");
       void persistScene(api);
     }, 800);
@@ -136,21 +148,25 @@ export const ExcalidrawDrawing: React.FC<ExcalidrawDrawingProps> = ({
         files: api.getFiles(),
         mimeType,
       });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${(note.title || "drawing").replace(/[^\w.-]+/g, "_")}.${mimeType === "image/png" ? "png" : "svg"}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      await saveFile(`${note.title || "drawing"}.${mimeType === "image/png" ? "png" : "svg"}`, blob);
     },
     [api, note.title],
   );
 
+  // Leaving the canvas or quitting must not drop the last strokes.
+  const flushRef = useRef(() => {});
+  flushRef.current = () => {
+    if (!saveTimer.current) return;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    void persistScene(api);
+  };
   useEffect(() => {
+    const flush = () => flushRef.current();
+    window.addEventListener("zine-flush", flush);
     return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
+      window.removeEventListener("zine-flush", flush);
+      flush();
     };
   }, []);
 
@@ -160,7 +176,7 @@ export const ExcalidrawDrawing: React.FC<ExcalidrawDrawingProps> = ({
   }, [note.id]);
 
   return (
-    <div className="h-full w-full min-h-0 flex flex-col bg-[#1e1e1e] excalidraw-host">
+    <div className="h-full w-full min-h-0 flex flex-col bg-bg excalidraw-host">
       <div className="shrink-0 px-3 py-2 border-b border-line bg-paper/95 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-ink truncate">{note.title || "Untitled Drawing"}</p>
@@ -171,13 +187,13 @@ export const ExcalidrawDrawing: React.FC<ExcalidrawDrawingProps> = ({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono uppercase text-muted w-14 text-right">
+          <span className="text-[11px] font-mono text-muted w-14 text-right">
             {saveState === "dirty" ? "Unsaved" : saveState === "saving" ? "Saving" : "Saved"}
           </span>
           <button
             type="button"
             onClick={handleSaveNow}
-            className="px-3 py-2 rounded-lg bg-accent text-bg text-xs font-bold uppercase tracking-wider flex items-center gap-2"
+            className="px-3 py-2 rounded-lg bg-accent text-white text-xs font-bold flex items-center gap-2"
             title="Save canvas"
           >
             <Save size={14} /> Save
@@ -185,7 +201,7 @@ export const ExcalidrawDrawing: React.FC<ExcalidrawDrawingProps> = ({
           <button
             type="button"
             onClick={() => void handleExportImage("image/png")}
-            className="px-3 py-2 rounded-lg border border-line text-xs font-bold uppercase tracking-wider flex items-center gap-2 hover:bg-ink/5"
+            className="px-3 py-2 rounded-lg border border-line text-xs font-bold flex items-center gap-2 hover:bg-ink/5"
             title="Download PNG"
           >
             <Download size={14} /> PNG
@@ -193,7 +209,7 @@ export const ExcalidrawDrawing: React.FC<ExcalidrawDrawingProps> = ({
           <button
             type="button"
             onClick={() => void handleExportImage("image/svg+xml")}
-            className="px-3 py-2 rounded-lg border border-line text-xs font-bold uppercase tracking-wider flex items-center gap-2 hover:bg-ink/5"
+            className="px-3 py-2 rounded-lg border border-line text-xs font-bold flex items-center gap-2 hover:bg-ink/5"
             title="Download SVG"
           >
             <Download size={14} /> SVG
@@ -201,10 +217,8 @@ export const ExcalidrawDrawing: React.FC<ExcalidrawDrawingProps> = ({
           {onDelete && (
             <button
               type="button"
-              onClick={() => {
-                if (confirm("Delete this canvas from the vault?")) onDelete();
-              }}
-              className="px-3 py-2 rounded-lg border border-red-200 text-red-600 text-xs font-bold uppercase tracking-wider flex items-center gap-2 hover:bg-red-50"
+              onClick={onDelete}
+              className="px-3 py-2 rounded-lg border border-red-400/40 text-red-400 text-xs font-bold flex items-center gap-2 hover:bg-red-500/10"
               title="Delete canvas"
             >
               <Trash2 size={14} /> Delete
@@ -220,7 +234,7 @@ export const ExcalidrawDrawing: React.FC<ExcalidrawDrawingProps> = ({
             elements: initialData.elements as never[],
             appState: {
               ...normalizeExcalidrawAppState(initialData.appState),
-              viewBackgroundColor: theme === "light" ? "#F2F0EA" : "#1e1e1e",
+              viewBackgroundColor: theme === "light" ? "#f4f1ea" : "#11151e",
               theme: theme === "light" ? "light" : "dark",
               gridModeEnabled: true,
               zenModeEnabled: false,

@@ -102,16 +102,6 @@ function toCount(downloads: string) {
   return Number.parseFloat(downloads) || 0;
 }
 
-function formatDownloads(value: number) {
-  if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(1)}M`;
-  }
-  if (value >= 1_000) {
-    return `${Math.round(value / 1_000)}K`;
-  }
-  return `${value}`;
-}
-
 export const PluginBrowser: React.FC<PluginBrowserProps> = ({
   isOpen,
   onClose,
@@ -195,7 +185,7 @@ export const PluginBrowser: React.FC<PluginBrowserProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
           />
 
           <motion.div
@@ -211,7 +201,7 @@ export const PluginBrowser: React.FC<PluginBrowserProps> = ({
                   Browse Community Plugins
                 </h2>
                 <p className="text-sm text-muted mt-1">
-                  Live Obsidian community index
+                  The live Obsidian index, for reference. Zine lists these but does not run their code
                   {lastRefreshedAt
                     ? ` · updated ${lastRefreshedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
                     : ""}
@@ -236,7 +226,7 @@ export const PluginBrowser: React.FC<PluginBrowserProps> = ({
                     });
                   }}
                   disabled={isRefreshing}
-                  className="flex items-center gap-2 rounded-lg border border-line bg-paper px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-muted hover:text-ink hover:border-accent/40 transition-colors disabled:opacity-50"
+                  className="flex items-center gap-2 rounded-lg border border-line bg-paper px-3 py-2 text-[11px] font-bold text-muted hover:text-ink hover:border-accent/40 transition-colors disabled:opacity-50"
                   title="Refresh the community plugin index from obsidianmd/obsidian-releases"
                 >
                   <RefreshCw size={14} className={isRefreshing ? "animate-spin" : ""} />
@@ -283,7 +273,7 @@ export const PluginBrowser: React.FC<PluginBrowserProps> = ({
                   <button
                     key={category}
                     onClick={() => setSelectedCategory(category)}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-widest transition-colors ${
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors ${
                       selectedCategory === category
                         ? "bg-accent text-white"
                         : "bg-paper border border-line text-muted hover:text-ink"
@@ -323,7 +313,7 @@ export const PluginBrowser: React.FC<PluginBrowserProps> = ({
                         <h3 className="font-bold text-ink group-hover:text-accent transition-colors">
                           {plugin.name}
                         </h3>
-                        <span className="text-[10px] text-muted font-mono uppercase tracking-tighter">
+                        <span className="text-[11px] text-muted font-mono tracking-tighter">
                           By {plugin.author}
                         </span>
                       </div>
@@ -335,7 +325,7 @@ export const PluginBrowser: React.FC<PluginBrowserProps> = ({
 
                     <div className="flex flex-wrap gap-2 mb-3">
                       <span
-                        className={`px-2 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${
+                        className={`px-2 py-1 rounded-full text-[9px] font-bold ${
                           plugin.model === "Freemium"
                             ? "bg-amber-100 text-amber-700"
                             : "bg-emerald-100 text-emerald-700"
@@ -343,7 +333,7 @@ export const PluginBrowser: React.FC<PluginBrowserProps> = ({
                       >
                         {plugin.model}
                       </span>
-                      <span className="px-2 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest bg-accent/10 text-accent">
+                      <span className="px-2 py-1 rounded-full text-[9px] font-bold bg-accent/10 text-accent">
                         {plugin.category}
                       </span>
                     </div>
@@ -357,7 +347,7 @@ export const PluginBrowser: React.FC<PluginBrowserProps> = ({
                         href={plugin.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[10px] font-bold uppercase tracking-widest text-accent flex items-center gap-1 hover:underline"
+                        className="text-[11px] font-bold text-accent flex items-center gap-1 hover:underline"
                       >
                         <ExternalLink size={10} />
                         Source
@@ -366,18 +356,18 @@ export const PluginBrowser: React.FC<PluginBrowserProps> = ({
                       <button
                         disabled={isInstalled}
                         onClick={() => onInstall(plugin)}
-                        className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${
+                        className={`px-4 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
                           isInstalled
                             ? "bg-emerald-100 text-emerald-700 cursor-default flex items-center gap-1"
-                            : "bg-accent text-bg hover:bg-accent/90 shadow-sm hover:shadow-md"
+                            : "bg-accent text-white hover:bg-accent/90 shadow-sm hover:shadow-md"
                         }`}
                       >
                         {isInstalled ? (
                           <>
-                            <Check size={12} /> Installed
+                            <Check size={12} /> Listed
                           </>
                         ) : (
-                          "Install"
+                          "Add to list"
                         )}
                       </button>
                     </div>
@@ -387,7 +377,7 @@ export const PluginBrowser: React.FC<PluginBrowserProps> = ({
             </div>
 
             <footer className="p-4 bg-bg/50 border-t border-line text-center">
-              <p className="text-[10px] text-muted uppercase tracking-[0.2em]">
+              <p className="text-[11px] text-muted">
                 Live catalog: obsidianmd/obsidian-releases · community-plugins.json
               </p>
             </footer>

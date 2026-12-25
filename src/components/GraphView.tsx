@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Note } from '../lib/types';
+import { noteFinder, wikiLinks } from '../lib/obsidian';
 
 interface Node {
   id: string;
@@ -31,52 +32,17 @@ const EDGE_HOVER_COLOR = 'color-mix(in srgb, var(--accent) 85%, transparent)';
 const TEXT_COLOR = 'var(--ink)';
 const TEXT_MUTED = 'var(--muted)';
 
-function normalizeTitle(value: string) {
-  return value.trim().toLowerCase();
-}
-
-function extractWikiLinks(content: string) {
-  return Array.from(content.matchAll(/\[\[([^[\]|#]+)(?:\|[^\]]+)?\]\]/g))
-    .map((match) => match[1]?.trim())
-    .filter((value): value is string => Boolean(value));
-}
-
 function buildEdgesFromNotes(notes: Note[]): Edge[] {
-  const titleToId = new Map(notes.map((note) => [normalizeTitle(note.title), note.id]));
-  const idSet = new Set(notes.map((note) => note.id));
-  const edgeSet = new Set<string>();
-  const edges: Edge[] = [];
-
-  const resolveLink = (rawLink: string): string | null => {
-    if (idSet.has(rawLink)) return rawLink;
-    const byTitle = titleToId.get(normalizeTitle(rawLink));
-    return byTitle ?? null;
-  };
-
-  notes.forEach((note) => {
-    const linkedIds = new Set<string>();
-
-    (note.links ?? []).forEach((rawLink) => {
-      const targetId = resolveLink(rawLink);
-      if (targetId) linkedIds.add(targetId);
-    });
-
-    extractWikiLinks(note.content).forEach((title) => {
-      const targetId = titleToId.get(normalizeTitle(title));
-      if (targetId) linkedIds.add(targetId);
-    });
-
-    linkedIds.forEach((targetId) => {
-      if (targetId === note.id) return;
-      const edgeKey = [note.id, targetId].sort().join('-');
-      if (!edgeSet.has(edgeKey)) {
-        edgeSet.add(edgeKey);
-        edges.push({ source: note.id, target: targetId });
-      }
-    });
-  });
-
-  return edges;
+  const find = noteFinder(notes);
+  const edges = new Map<string, Edge>();
+  for (const note of notes) {
+    for (const link of wikiLinks(note)) {
+      const target = find(link, note.vaultId);
+      if (!target || target.id === note.id) continue;
+      edges.set([note.id, target.id].sort().join('\n'), { source: note.id, target: target.id });
+    }
+  }
+  return [...edges.values()];
 }
 
 function createNodeFromNote(note: Note, index: number, total: number, width: number, height: number): Node {
@@ -93,7 +59,7 @@ function createNodeFromNote(note: Note, index: number, total: number, width: num
     y: centerY + Math.sin(angle) * radius + (Math.random() - 0.5) * 50,
     vx: 0,
     vy: 0,
-    radius: 6 + Math.min((note.links ?? []).length * 1.5, 8),
+    radius: 6 + Math.min(wikiLinks(note).length * 1.5, 8),
   };
 }
 
@@ -103,7 +69,10 @@ export const GraphView: React.FC<GraphViewProps> = ({ notes, onSelectNote, width
   const [hoverNodeId, setHoverNodeId] = useState<string | null>(null);
   const [dragNodeId, setDragNodeId] = useState<string | null>(null);
   const [dimensions, setDimensions] = useState({ width: width || 800, height: height || 600 });
-  const [zoom, setZoom] = useState(1);
+  // Big vaults get a bigger world to spread out in, zoomed to fit the view.
+  const world = Math.max(1, Math.sqrt(notes.length / 45));
+  const [zoom, setZoom] = useState(1 / world);
+  const pressedAt = useRef({ x: 0, y: 0 });
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
@@ -121,7 +90,7 @@ export const GraphView: React.FC<GraphViewProps> = ({ notes, onSelectNote, width
   const settledRef = useRef(0);
 
   edgesRef.current = edges;
-  dimensionsRef.current = dimensions;
+  dimensionsRef.current = { width: dimensions.width * world, height: dimensions.height * world };
   dragNodeIdRef.current = dragNodeId;
   if (dragNodeId) settledRef.current = 0;
   panRef.current = pan;
@@ -184,7 +153,7 @@ export const GraphView: React.FC<GraphViewProps> = ({ notes, onSelectNote, width
           return {
             ...existing,
             title: note.title,
-            radius: 6 + Math.min((note.links ?? []).length * 1.5, 8),
+            radius: 6 + Math.min(wikiLinks(note).length * 1.5, 8),
           };
         }
 
@@ -294,8 +263,14 @@ export const GraphView: React.FC<GraphViewProps> = ({ notes, onSelectNote, width
         }
         node.vx *= friction;
         node.vy *= friction;
-        node.x += node.vx;
-        node.y += node.vy;
+        // Crowded nodes repel hard at first: cap the speed so none fly off.
+        const speed = Math.hypot(node.vx, node.vy);
+        if (speed > 24) {
+          node.vx *= 24 / speed;
+          node.vy *= 24 / speed;
+        }
+        node.x = Math.min(graphWidth - 20, Math.max(20, node.x + node.vx));
+        node.y = Math.min(graphHeight - 20, Math.max(20, node.y + node.vy));
         const v2 = node.vx * node.vx + node.vy * node.vy;
         if (v2 > maxV2) maxV2 = v2;
 
@@ -333,11 +308,15 @@ export const GraphView: React.FC<GraphViewProps> = ({ notes, onSelectNote, width
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const zoomFactor = 1.1;
-      setZoom((currentZoom) => {
-        const newZoom = e.deltaY < 0 ? currentZoom * zoomFactor : currentZoom / zoomFactor;
-        return Math.max(0.1, Math.min(3, newZoom));
-      });
+      // Zoom around the pointer.
+      const rect = el.getBoundingClientRect();
+      const from = zoomRef.current;
+      const to = Math.max(0.1, Math.min(3, from * Math.exp(-e.deltaY * 0.004)));
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const { x: panX, y: panY } = panRef.current;
+      setZoom(to);
+      setPan({ x: x - ((x - panX) * to) / from, y: y - ((y - panY) * to) / from });
     };
 
     el.addEventListener('wheel', handleWheel, { passive: false });
@@ -377,7 +356,7 @@ export const GraphView: React.FC<GraphViewProps> = ({ notes, onSelectNote, width
 
   // Reset view
   const resetView = () => {
-    setZoom(1);
+    setZoom(1 / world);
     setPan({ x: 0, y: 0 });
   };
 
@@ -389,7 +368,7 @@ export const GraphView: React.FC<GraphViewProps> = ({ notes, onSelectNote, width
       style={{ cursor: isPanning ? 'grabbing' : 'grab' }}
     >
       {/* Controls */}
-      <div className="absolute top-4 right-4 z-10 flex flex-col gap-2">
+      <div className="absolute top-4 right-4 z-10 flex flex-col items-end gap-2">
         <div className="flex items-center gap-1 bg-paper rounded-lg p-1 border border-line">
           <button
             onClick={() => setZoom(z => Math.max(0.1, z * 0.9))}
@@ -474,8 +453,7 @@ export const GraphView: React.FC<GraphViewProps> = ({ notes, onSelectNote, width
                   x2={target.x}
                   y2={target.y}
                   stroke={isConnectedToHover ? EDGE_HOVER_COLOR : EDGE_COLOR}
-                  strokeWidth={isConnectedToHover ? 2 : 1}
-                  className="transition-all duration-300"
+                  strokeWidth={(isConnectedToHover ? 2 : 1) / Math.min(1, zoom)}
                 />
               );
             })}
@@ -496,11 +474,13 @@ export const GraphView: React.FC<GraphViewProps> = ({ notes, onSelectNote, width
                   onMouseLeave={() => setHoverNodeId(null)}
                   onMouseDown={(e) => {
                     e.stopPropagation();
+                    pressedAt.current = { x: e.clientX, y: e.clientY };
                     setDragNodeId(node.id);
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onSelectNote(node.id);
+                    // The end of a drag is not a click.
+                    if (Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) < 5) onSelectNote(node.id);
                   }}
                   style={{ cursor: 'pointer' }}
                 >
@@ -517,28 +497,27 @@ export const GraphView: React.FC<GraphViewProps> = ({ notes, onSelectNote, width
                   {/* Main node circle */}
                   <circle
                     r={node.radius}
-                    fill={isHovered ? NODE_HOVER_COLOR : hasLinks ? NODE_COLOR : '#4a4a5a'}
-                    stroke={isHovered ? '#fff' : 'transparent'}
+                    fill={isHovered ? NODE_HOVER_COLOR : hasLinks ? NODE_COLOR : 'var(--muted)'}
+                    stroke={isHovered ? 'var(--paper)' : 'transparent'}
                     strokeWidth={2}
                     className="transition-all duration-200"
                   />
                   
                   {/* Label */}
-                  {showLabels && (
+                  {showLabels && (isHovered || zoom > 0.75) && (
                     <text
-                      y={node.radius + 12}
+                      y={node.radius + 12 / Math.min(1, zoom)}
                       textAnchor="middle"
                       fill={isHovered ? TEXT_COLOR : TEXT_MUTED}
-                      fontSize={10}
+                      fontSize={11 / Math.min(1, zoom)}
                       fontWeight={isHovered ? 600 : 400}
                       className="pointer-events-none select-none transition-all duration-200"
                       style={{ 
-                        textShadow: '0 1px 2px rgba(0,0,0,0.8)',
                         maxWidth: '100px',
                         overflow: 'hidden'
                       }}
                     >
-                      {node.title.length > 20 ? node.title.slice(0, 17) + '...' : node.title}
+                      {node.title.length > 28 ? `${node.title.slice(0, 27)}…` : node.title}
                     </text>
                   )}
                 </g>

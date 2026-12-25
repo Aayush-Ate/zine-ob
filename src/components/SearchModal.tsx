@@ -11,7 +11,7 @@ import {
   Zap,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { GoogleGenAI } from "@google/genai";
+import { excerpt } from "../lib/obsidian";
 import { AIProvider, AISettingsConfig, Note } from "../lib/types";
 
 interface SearchModalProps {
@@ -36,11 +36,12 @@ const Highlight: React.FC<{ text: string; query: string }> = ({
   query,
 }) => {
   if (!query.trim()) return <>{text}</>;
-  const parts = text.split(new RegExp(`(${query})`, "gi"));
+  const pattern = query.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = text.split(new RegExp(`(${pattern})`, "gi"));
   return (
     <>
       {parts.map((part, index) =>
-        part.toLowerCase() === query.toLowerCase() ? (
+        part.toLowerCase() === query.trim().toLowerCase() ? (
           <span
             key={`${part}-${index}`}
             className="bg-accent/20 text-accent rounded px-0.5"
@@ -136,25 +137,27 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           throw new Error("Add a Gemini API key in Settings first.");
         }
 
-        const ai = new GoogleGenAI({ apiKey });
-        const response = await ai.models.generateContent({
-          model: "gemini-2.5-flash",
-          contents: `Search the web and answer this user query clearly: ${query}`,
-          config: {
-            tools: [{ googleSearch: {} }],
+        const response = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `Search the web and answer this user query clearly: ${query}` }] }],
+              tools: [{ google_search: {} }],
+            }),
           },
-        });
+        );
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error?.message ?? "Gemini rejected the request.");
 
-        const text = response.text || "No response available.";
-        const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
-        const sources = chunks
-          ? chunks
-              .filter((chunk) => chunk.web)
-              .map((chunk) => ({
-                uri: chunk.web!.uri,
-                title: chunk.web!.title || chunk.web!.uri,
-              }))
-          : [];
+        const candidate = data.candidates?.[0];
+        const text =
+          candidate?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("") ||
+          "No response available.";
+        const sources = (candidate?.groundingMetadata?.groundingChunks ?? [])
+          .filter((chunk: any) => chunk.web)
+          .map((chunk: any) => ({ uri: chunk.web.uri, title: chunk.web.title || chunk.web.uri }));
 
         setAiResult({ text, sources });
         return;
@@ -228,7 +231,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
       />
 
       <motion.div
@@ -284,7 +287,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={() => setMode("files")}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-widest transition-colors ${
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors ${
                 mode === "files"
                   ? "bg-accent text-white"
                   : "bg-paper border border-line text-muted hover:text-ink"
@@ -294,9 +297,9 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             </button>
             <button
               onClick={() => setMode("ai")}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-widest transition-colors ${
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors ${
                 mode === "ai"
-                  ? "bg-ink text-white"
+                  ? "bg-accent text-white"
                   : "bg-paper border border-line text-muted hover:text-ink"
               }`}
             >
@@ -313,7 +316,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     onClick={() =>
                       onUpdateAiSettings({ ...aiSettings, provider })
                     }
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-widest transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors ${
                       aiSettings.provider === provider
                         ? "bg-accent/10 text-accent border border-accent/30"
                         : "bg-paper border border-line text-muted hover:text-ink"
@@ -331,7 +334,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         <div className="flex-1 overflow-y-auto p-3 no-scrollbar">
           {mode === "files" ? (
             <div className="space-y-2">
-              <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-muted">
+              <div className="px-3 pt-2 pb-1 text-[11px] font-bold text-muted">
                 {query.trim() ? "Matching files" : "Recent files"}
               </div>
 
@@ -352,7 +355,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     }}
                     className="w-full flex items-start gap-4 px-4 py-3 rounded-xl hover:bg-bg transition-colors text-left group"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center text-accent group-hover:bg-accent group-hover:text-bg transition-colors">
+                    <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center text-accent group-hover:bg-accent group-hover:text-white transition-colors">
                       <FileText size={16} />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -361,9 +364,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       </p>
                       <p className="text-[11px] text-muted truncate">
                         <Highlight
-                          text={note.content
-                            .replace(/\s+/g, " ")
-                            .slice(0, 96)}
+                          text={excerpt(note, 110)}
                           query={query}
                         />
                       </p>
@@ -377,7 +378,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               <div className="px-3 py-2 rounded-2xl bg-bg/50 border border-line/60">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
+                    <p className="text-[11px] font-bold text-muted">
                       AI Provider
                     </p>
                     <p className="text-sm font-medium text-ink mt-1">
@@ -385,8 +386,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     </p>
                   </div>
                   <button
-                    onClick={onNavigateToSettings}
-                    className="text-[10px] font-bold uppercase tracking-widest text-accent hover:underline"
+                    onClick={() => { onNavigateToSettings(); onClose(); }}
+                    className="text-[11px] font-bold text-accent hover:underline"
                   >
                     Open Settings
                   </button>
@@ -417,7 +418,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               ) : aiResult ? (
                 <div className="px-2 pb-4">
                   <div className="bg-bg/50 rounded-xl p-4 border border-line/50">
-                    <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted mb-3">
+                    <div className="flex items-center gap-2 text-[11px] font-bold text-muted mb-3">
                       <Globe size={12} />
                       AI Response
                     </div>
@@ -427,7 +428,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
                     {aiResult.sources.length > 0 && (
                       <div className="space-y-2">
-                        <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
+                        <p className="text-[11px] font-bold text-muted">
                           Sources
                         </p>
                         <div className="flex flex-wrap gap-2">
@@ -482,7 +483,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               <span>{mode === "ai" ? "run AI" : "open first file"}</span>
             </div>
           </div>
-          <div className="text-[10px] uppercase tracking-widest text-muted">
+          <div className="text-[11px] text-muted">
             Default mode: file search
           </div>
         </div>

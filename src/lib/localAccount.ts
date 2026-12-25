@@ -68,6 +68,7 @@ export function clearLocalAccount() {
   }
   try {
     window.localStorage.removeItem(VAULT_LOCKS_STORAGE_KEY);
+    window.localStorage.removeItem("zine-ai-settings");
   } catch {
     // Same as above.
   }

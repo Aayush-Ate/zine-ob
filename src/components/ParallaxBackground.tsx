@@ -1,6 +1,5 @@
-import React, { useMemo } from 'react';
-
-import { motion, useReducedMotion, useScroll, useTransform, MotionValue } from 'motion/react';
+import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 
 import { Note } from '../lib/types';
 
@@ -9,206 +8,117 @@ interface ParallaxBackgroundProps {
   containerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
-interface ShapeProps {
-  id: number;
-  type: number;
-  x: number;
-  y: number;
-  size: number;
-  speed: number;
-  opacity: number;
-  reduceMotion: boolean;
-  scrollYProgress: MotionValue<number>;
-}
-
-const ParallaxShape: React.FC<ShapeProps> = React.memo(({ type, x, y, size, speed, opacity, reduceMotion, scrollYProgress }) => {
-  const yOffset = useTransform(scrollYProgress, [0, 1], [0, reduceMotion ? 0 : -1200 * speed]);
-  const rotate = useTransform(scrollYProgress, [0, 1], [0, reduceMotion ? 0 : 180 * speed]);
-
-  return (
-    <motion.div
-      style={{
-        top: `${y}%`,
-        left: `${x}%`,
-        y: yOffset,
-        rotate: rotate,
-        opacity: opacity,
-        willChange: 'transform',
-      }}
-      className="absolute"
-    >
-      <svg width={size} height={size} viewBox="0 0 100 100" className="text-ink">
-        {/* Technical crosshair detail */}
-        <line x1="45" y1="50" x2="55" y2="50" stroke="currentColor" strokeWidth="0.2" />
-        <line x1="50" y1="45" x2="50" y2="55" stroke="currentColor" strokeWidth="0.2" />
-
-        {type === 0 && (
-          <circle cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeWidth="0.5" strokeDasharray="4 4" />
-        )}
-
-        {type === 1 && (
-          <>
-            <rect x="10" y="10" width="80" height="80" fill="none" stroke="currentColor" strokeWidth="0.5" />
-            <rect x="20" y="20" width="10" height="10" fill="currentColor" opacity="0.1" />
-            <circle cx="80" cy="20" r="2" fill="currentColor" />
-          </>
-        )}
-
-        {type === 2 && (
-          <g>
-            <path d="M10 90 L50 10 L90 90 Z" fill="none" stroke="currentColor" strokeWidth="0.5" />
-            <circle cx="50" cy="45" r="5" fill="none" stroke="currentColor" strokeWidth="0.5" />
-          </g>
-        )}
-
-        {type === 3 && (
-          <g>
-            <circle cx="50" cy="50" r="30" fill="none" stroke="currentColor" strokeWidth="0.5" />
-            <path d="M20 50 L80 50 M50 20 L50 80" stroke="currentColor" strokeWidth="0.5" strokeDasharray="2 2" />
-            <rect x="45" y="45" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="0.5" />
-          </g>
-        )}
-
-        {type === 4 && (
-          <g>
-            <rect x="25" y="25" width="50" height="50" fill="none" stroke="currentColor" strokeWidth="0.5" strokeDasharray="1 1" />
-            <path d="M25 25 L75 75 M75 25 L25 75" stroke="currentColor" strokeWidth="0.2" opacity="0.5" />
-          </g>
-        )}
-      </svg>
-    </motion.div>
-  );
+const lines = (angle: number, gap: number): React.CSSProperties => ({
+  backgroundImage: `linear-gradient(${angle}deg, currentColor 1px, transparent 1px)`,
+  backgroundSize: `${gap}px ${gap}px`,
 });
 
-const DiagramLine: React.FC<{
-  x: number;
-  y: number;
-  length: number;
-  angle: number;
-  reduceMotion: boolean;
-  scrollYProgress: MotionValue<number>;
-}> = React.memo(({ x, y, length, angle, reduceMotion, scrollYProgress }) => {
-  const draw = useTransform(scrollYProgress, [0, 1], reduceMotion ? [1, 1] : [0, 1]);
-  const yOffset = useTransform(scrollYProgress, [0, 1], [0, reduceMotion ? 0 : -200]);
+const grid: React.CSSProperties = {
+  backgroundImage: `${lines(90, 80).backgroundImage}, ${lines(180, 80).backgroundImage}`,
+  backgroundSize: '80px 80px',
+};
 
-  return (
-    <motion.div
-      style={{
-        top: `${y}%`,
-        left: `${x}%`,
-        rotate: angle,
-        y: yOffset,
-        width: length,
-        opacity: 0.1,
-      }}
-      className="absolute h-px bg-ink origin-left"
-    >
-      <motion.div style={{ scaleX: draw }} className="w-full h-full bg-accent origin-left" />
-      <div className="absolute -right-1 -top-1 w-2 h-2 rounded-full border border-ink" />
-    </motion.div>
-  );
-});
+/** One quiet paper texture per theme. No shapes over the reading column. */
+const BACKDROPS: Record<string, React.CSSProperties> = {
+  light: grid,
+  dark: { backgroundImage: 'radial-gradient(currentColor 1px, transparent 1.5px)', backgroundSize: '46px 46px' },
+  freehand: lines(180, 4),
+  catppuccin: { backgroundImage: 'radial-gradient(currentColor 1px, transparent 1.5px)', backgroundSize: '64px 64px' },
+  carbon: lines(90, 64),
+  vercel: grid,
+  ghosty: lines(180, 4),
+};
 
-function readingMinutes(content: string) {
-  return Math.max(1, Math.ceil(content.split(/\s+/).filter(Boolean).length / 200));
+const themeName = () =>
+  Object.keys(BACKDROPS).find((name) => document.documentElement.classList.contains(name)) ?? 'light';
+
+function useThemeName() {
+  const [name, setName] = useState(themeName);
+  useEffect(() => {
+    const observer = new MutationObserver(() => setName(themeName()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+  return name;
 }
 
+/** The right-hand rail is a real outline: headings are clickable and show where you are. */
 export const ParallaxBackground: React.FC<ParallaxBackgroundProps> = ({ note, containerRef }) => {
-  const { scrollYProgress } = useScroll({
-    container: containerRef,
-    offset: ['start start', 'end end'],
-  });
-
+  const { scrollYProgress } = useScroll({ container: containerRef, offset: ['start start', 'end end'] });
   const reduceMotion = useReducedMotion() ?? false;
-
-  // Hoisted transforms (Rules-of-Hooks fix + single MotionValue each).
-  const labelY1 = useTransform(scrollYProgress, [0, 1], [0, reduceMotion ? 0 : -200]);
-  const labelY2 = useTransform(scrollYProgress, [0, 1], [0, reduceMotion ? 0 : -400]);
+  const backdrop = BACKDROPS[useThemeName()];
+  const backdropY = useTransform(scrollYProgress, [0, 1], [0, reduceMotion ? 0 : -160]);
   const progressTop = useTransform(scrollYProgress, [0, 1], ['0%', '100%']);
-  const progressText = useTransform(scrollYProgress, (v) => `${Math.round(v * 100)}%`);
+  const progressText = useTransform(scrollYProgress, (value) => `${Math.round(value * 100)}%`);
 
-  const shapes = useMemo(() => {
-    const seed = note.title.length + note.content.length;
-    const tagCount = Math.min(note.tags.length, 4);
-    // Enough to give the page depth, few enough to stay behind the text.
-    const numShapes = Math.min(7 + tagCount, 11);
+  const [headings, setHeadings] = useState<{ top: number; text: string }[]>([]);
+  useEffect(() => {
+    const container = containerRef?.current;
+    if (!container) return;
+    const measure = () => {
+      const base = container.getBoundingClientRect().top - container.scrollTop;
+      setHeadings(Array.from(container.querySelectorAll<HTMLElement>('.zine-body :is(h1, h2, h3)'))
+        .map((el) => ({ top: el.getBoundingClientRect().top - base, text: el.textContent?.trim() ?? '' }))
+        .filter((item) => item.text));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    // Images loading change heading positions without resizing the container.
+    if (container.firstElementChild) observer.observe(container.firstElementChild);
+    return () => observer.disconnect();
+  }, [containerRef, note.id, note.content]);
 
-    return Array.from({ length: numShapes }).map((_, i) => {
-      const type = (seed + i) % 5;
-      const x = (seed * (i + 13)) % 100;
-      const y = (seed * (i + 27)) % 100;
-      const size = 60 + ((seed + i) % 180);
-      const speed = 0.05 + ((seed + i) % 8) * 0.08;
-      const opacity = 0.05 + ((seed + i) % 4) * 0.012;
+  const jump = (top: number) =>
+    containerRef?.current?.scrollTo({ top: Math.max(0, top - 24), behavior: reduceMotion ? 'auto' : 'smooth' });
 
-      return { id: i, type, x, y, size, speed, opacity };
-    });
-  }, [note.title.length, note.content.length, note.tags.length]);
-
-  const lines = useMemo(() => {
-    const seed = note.title.length;
-    return Array.from({ length: 4 }).map((_, i) => ({
-      id: i,
-      x: (seed * (i + 7)) % 80 + 10,
-      y: (seed * (i + 19)) % 80 + 10,
-      length: 100 + (seed % 200),
-      angle: (seed * (i + 3)) % 360,
-    }));
-  }, [note.title.length]);
-
-  const tags = note.tags.filter((tag) => tag !== 'Draft');
+  const scrub = (event: React.MouseEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const container = containerRef?.current;
+    if (!container) return;
+    const fraction = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
+    container.scrollTo({ top: fraction * (container.scrollHeight - container.clientHeight) });
+  };
 
   return (
-    <div className="zine-backdrop absolute inset-0 overflow-hidden pointer-events-none z-0 text-ink">
-      {/* Grid Pattern - Static */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] bg-[size:80px_80px] opacity-[0.06]" />
-
-      {/* Diagram Lines */}
-      {lines.map((line) => (
-        <DiagramLine key={line.id} {...line} reduceMotion={reduceMotion} scrollYProgress={scrollYProgress} />
-      ))}
-
-      {/* Dynamic Content-Driven Shapes */}
-      {shapes.map((shape) => (
-        <ParallaxShape key={shape.id} {...shape} reduceMotion={reduceMotion} scrollYProgress={scrollYProgress} />
-      ))}
-
-      {/* Technical Vertical Lines that respond to scroll */}
-      <motion.div
-        style={{ scaleY: reduceMotion ? 1 : scrollYProgress, opacity: 0.1 }}
-        className="absolute left-[10%] top-0 w-px h-full bg-ink origin-top"
-      />
-      <motion.div
-        style={{ scaleY: reduceMotion ? 1 : scrollYProgress, opacity: 0.1 }}
-        className="absolute right-[10%] top-0 w-px h-full bg-ink origin-bottom"
-      />
-
-      {/* Margin labels carry the note's own data instead of invented coordinates */}
-      <motion.div
-        style={{ y: labelY1 }}
-        className="absolute top-20 left-10 text-[8px] font-mono opacity-25 uppercase tracking-tighter"
-      >
-        {note.layoutType} // {readingMinutes(note.content)} min // {note.content.length} chars
-      </motion.div>
-      <motion.div
-        style={{ y: labelY2 }}
-        className="absolute bottom-40 right-10 text-[8px] font-mono opacity-25 uppercase tracking-tighter"
-      >
-        {tags.length > 0 ? tags.slice(0, 2).map((tag) => `#${tag}`).join(' ') : 'UNTAGGED'} //{' '}
-        {note.id.substring(0, 10)}
-      </motion.div>
-
-      {/* Scroll Progress Indicator (Technical) */}
-      <div className="absolute top-1/2 right-4 -translate-y-1/2 flex flex-col items-center gap-4 opacity-20">
-        <div className="text-[8px] font-mono vertical-text uppercase tracking-widest">Scroll_Pos</div>
-        <div className="w-px h-32 bg-ink/20 relative">
+    <>
+      <div className="zine-backdrop absolute inset-0 overflow-hidden pointer-events-none z-0 text-ink" aria-hidden="true">
+        <motion.div style={{ ...backdrop, y: backdropY }} className="absolute inset-x-0 top-0 -bottom-40 opacity-[0.055]" />
+        {['left-[10%]', 'right-[10%]'].map((side) => (
           <motion.div
-            style={{ top: progressTop }}
-            className="absolute left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-accent"
+            key={side}
+            style={{ scaleY: reduceMotion ? 1 : scrollYProgress }}
+            className={`absolute ${side} top-0 w-px h-full bg-ink opacity-[0.07] origin-top`}
           />
-        </div>
-        <motion.div className="text-[8px] font-mono">{progressText}</motion.div>
+        ))}
       </div>
-    </div>
+      <div className="sticky top-1/2 z-10 flex h-0 justify-end pr-2 pointer-events-none">
+        <nav aria-label="Note outline" className="pointer-events-auto self-start -translate-y-1/2 flex flex-col items-center gap-2">
+          <span className="vertical-text font-mono text-[11px] text-muted">Outline</span>
+          <div
+            onClick={scrub}
+            title="Click to scroll"
+            className="relative h-40 w-6 flex justify-center cursor-pointer"
+          >
+            <div className="absolute top-0 bottom-0 w-px bg-ink/25" />
+            {headings.map((item, i) => (
+              <button
+                key={`${item.text}-${i}`}
+                type="button"
+                title={item.text}
+                aria-label={`Jump to ${item.text}`}
+                onClick={(event) => { event.stopPropagation(); jump(item.top); }}
+                style={{ top: `${Math.min(98, (item.top / Math.max(1, containerRef?.current?.scrollHeight ?? 1)) * 100)}%` }}
+                className="absolute -translate-y-1/2 grid h-4 w-6 place-items-center"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-ink/40 hover:bg-accent" />
+              </button>
+            ))}
+            <motion.div style={{ top: progressTop }} className="absolute left-2 -mt-1 h-2 w-2 rounded-full bg-accent pointer-events-none" />
+          </div>
+          <motion.span className="w-8 text-center font-mono text-[10px] font-semibold text-muted">{progressText}</motion.span>
+        </nav>
+      </div>
+    </>
   );
 };

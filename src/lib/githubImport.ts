@@ -70,9 +70,15 @@ async function fetchGithubJson<T>(url: string): Promise<GithubImportResult<T>> {
   }
 }
 
+export const SAFE_COLOR = /^(?:#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\([0-9.,\s%]+\)|hsla?\([0-9.,\s%degturn]+\))$/i;
+export const SAFE_FONT = /^[A-Za-z0-9 ,'"_-]+$/;
+
 export async function fetchGithubText(url: string): Promise<GithubImportResult<string>> {
   const raw = toGithubRawUrl(url) ?? url;
   try {
+    if (new URL(raw).hostname !== "raw.githubusercontent.com") {
+      return { ok: false, error: "Only raw.githubusercontent.com URLs are supported" };
+    }
     const response = await fetch(raw, { headers: { Accept: "text/plain,*/*" } });
     if (!response.ok) {
       return { ok: false, error: `GitHub fetch failed (${response.status})` };
@@ -113,9 +119,7 @@ function parseCssThemeVariables(css: string): Partial<ThemeConfig["colors"]> {
     const match = css.match(re);
     if (match?.[1]) {
       const value = match[1].trim().replace(/['"]/g, "");
-      if (value.startsWith("#") || value.startsWith("rgb")) {
-        colors[key] = value;
-      }
+      if (SAFE_COLOR.test(value)) colors[key] = value;
     }
   }
   return colors;
@@ -125,13 +129,15 @@ export async function importThemeFromGithubUrl(
   url: string,
   fallback: ThemeConfig,
 ): Promise<GithubImportResult<ThemeConfig>> {
-  const candidates = [
-    url,
-    toGithubRawUrl(url),
-    url.replace(/\/$/, "") + "/theme.css",
-    url.replace(/\/$/, "") + "/style.css",
-    url.replace(/manifest\.json$/, "theme.css"),
-  ].filter(Boolean) as string[];
+  const repo = parseGithubRepo(url);
+  const isRepoRoot = repo && !/github\.com\/[^/]+\/[^/]+\/(blob|tree)\//.test(url) && !/\.(css|json)$/i.test(url);
+  const candidates = isRepoRoot
+    ? ["main", "master"].flatMap((branch) =>
+        ["theme.css", "obsidian.css", "theme.json"].map(
+          (file) => `https://raw.githubusercontent.com/${repo.owner}/${repo.repo}/${branch}/${file}`,
+        ),
+      )
+    : [url];
 
   for (const candidate of [...new Set(candidates)]) {
     const result = await fetchGithubText(candidate);
@@ -142,22 +148,21 @@ export async function importThemeFromGithubUrl(
       try {
         const json = JSON.parse(text) as Record<string, unknown>;
         const colors = (json.colors ?? json.theme ?? json) as Record<string, string>;
-        if (colors && typeof colors === "object") {
+        const keys = ["bg", "paper", "ink", "muted", "accent", "line"] as const;
+        if (colors && typeof colors === "object" && keys.some((key) => SAFE_COLOR.test(String(colors[key] ?? "")))) {
           return {
             ok: true,
             data: {
               type: "custom" as ThemeType,
-              fontSans: (json.fontSans as string) || fallback.fontSans,
-              fontSerif: (json.fontSerif as string) || fallback.fontSerif,
-              fontMono: (json.fontMono as string) || fallback.fontMono,
-              colors: {
-                bg: colors.bg || fallback.colors.bg,
-                paper: colors.paper || fallback.colors.paper,
-                ink: colors.ink || fallback.colors.ink,
-                muted: colors.muted || fallback.colors.muted,
-                accent: colors.accent || fallback.colors.accent,
-                line: colors.line || fallback.colors.line,
-              },
+              fontSans: SAFE_FONT.test(String(json.fontSans ?? "")) ? (json.fontSans as string) : fallback.fontSans,
+              fontSerif: SAFE_FONT.test(String(json.fontSerif ?? "")) ? (json.fontSerif as string) : fallback.fontSerif,
+              fontMono: SAFE_FONT.test(String(json.fontMono ?? "")) ? (json.fontMono as string) : fallback.fontMono,
+              colors: Object.fromEntries(
+                keys.map((key) => [
+                  key,
+                  SAFE_COLOR.test(String(colors[key] ?? "")) ? colors[key] : fallback.colors[key],
+                ]),
+              ) as ThemeConfig["colors"],
             },
           };
         }

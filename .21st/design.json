@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "project": {
+    "name": "zine",
+    "productType": null,
+    "stack": [
+      "react",
+      "tailwind-v4",
+      "vite"
+    ]
+  },
+  "sources": {
+    "tokens": [
+      "src/index.css"
+    ],
+    "components": [],
+    "assets": [
+      "src/assets"
+    ],
+    "instructions": []
+  },
+  "design": {
+    "colorMode": "light-and-dark",
+    "colors": {
+      "--color-bg": {
+        "value": "var(--bg)",
+        "source": "src/index.css"
+      },
+      "--color-ink": {
+        "value": "var(--ink)",
+        "source": "src/index.css"
+      },
+      "--color-line": {
+        "value": "var(--line)",
+        "source": "src/index.css"
+      },
+      "--color-paper": {
+        "value": "var(--paper)",
+        "source": "src/index.css"
+      },
+      "--color-accent": {
+        "value": "var(--accent)",
+        "source": "src/index.css"
+      },
+      "--color-accent-hover": {
+        "value": "var(--accent-hover, var(--accent))",
+        "source": "src/index.css"
+      },
+      "--color-muted": {
+        "value": "var(--muted)",
+        "source": "src/index.css"
+      },
+      "--color-sidebar-active": {
+        "value": "var(--sidebar-active)",
+        "source": "src/index.css"
+      },
+      "--muted": {
+        "value": "var(--shell-muted)",
+        "source": "src/index.css"
+      },
+      "--accent": {
+        "value": "#00ff00",
+        "source": "src/index.css"
+      },
+      "--accent-hover": {
+        "value": "#7a78f2",
+        "source": "src/index.css"
+      },
+      "--accent-text": {
+        "value": "#9db2f5",
+        "source": "src/index.css"
+      },
+      "--shell-muted": {
+        "value": "color-mix(in srgb, var(--bg) 52%, #ffffff)",
+        "source": "src/index.css"
+      },
+      "--pele-muted": {
+        "value": "var(--muted)",
+        "source": "src/index.css"
+      },
+      "--pele-border": {
+        "value": "var(--muted)",
+        "source": "src/index.css"
+      },
+      "--pele-accent": {
+        "value": "var(--accent)",
+        "source": "src/index.css"
+      }
+    },
+    "typography": {
+      "--font-sans": {
+        "value": "var(\n        --font-sans-var,\n        \"Inter\",\n        ui-sans-serif,\n        system-ui,\n        sans-serif\n    )",
+        "source": "src/index.css"
+      },
+      "--font-mono": {
+        "value": "var(\n        --font-mono-var,\n        \"JetBrains Mono\",\n        ui-monospace,\n        SFMono-Regular,\n        monospace\n    )",
+        "source": "src/index.css"
+      },
+      "--font-serif": {
+        "value": "var(--font-serif-var, \"Newsreader\", serif)",
+        "source": "src/index.css"
+      },
+      "--font-sans-var": {
+        "value": "\"Inter\"",
+        "source": "src/index.css"
+      },
+      "--font-serif-var": {
+        "value": "\"Newsreader\"",
+        "source": "src/index.css"
+      },
+      "--font-mono-var": {
+        "value": "\"ui-monospace\"",
+        "source": "src/index.css"
+      },
+      "--pele-font": {
+        "value": "var(--font-sans)",
+        "source": "src/index.css"
+      },
+      "--pele-font-mono": {
+        "value": "var(--font-mono)",
+        "source": "src/index.css"
+      }
+    },
+    "spacing": {},
+    "radius": {},
+    "shadows": {},
+    "motion": {},
+    "density": "unknown"
+  },
+  "components": {
+    "installed": [],
+    "preferredPrimitives": [],
+    "patterns": []
+  },
+  "constraints": {
+    "must": [],
+    "avoid": []
+  },
+  "decisions": [
+    {
+      "id": "quiet-library",
+      "reference": "31454",
+      "direction": "Grouped navigation with a tinted active row, compact recent-note list, and blue-violet paper surfaces."
+    },
+    {
+      "id": "freehand-notion-home",
+      "reference": "www.notion.com/04-section + 27738 + vault FreeHand Notebook theme",
+      "direction": "Notion-style recent notes, quick actions and editable Markdown tasks, with an optional FreeHand Notebook theme using the vault's real palette, grid and Caveat headings."
+    }
+  ],
+  "evidence": [
+    {
+      "fact": "design.colorMode:light-and-dark",
+      "source": "src/index.css"
+    },
+    {
+      "fact": "design.tokens",
+      "source": "src/index.css"
+    },
+    {
+      "fact": "project.stack:react",
+      "source": "package.json"
+    },
+    {
+      "fact": "project.stack:tailwind-v4",
+      "source": "package.json"
+    },
+    {
+      "fact": "project.stack:vite",
+      "source": "package.json"
+    }
+  ],
+  "generatedAt": "2026-12-24T08:10:45.903Z"
+}

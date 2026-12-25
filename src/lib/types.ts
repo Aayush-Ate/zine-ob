@@ -10,7 +10,7 @@ export type SidebarSection =
   | 'plugins'
   | 'graph';
 
-export type ThemeType = 'light' | 'dark' | 'catppuccin' | 'carbon' | 'vercel' | 'ghosty' | 'custom';
+export type ThemeType = 'light' | 'dark' | 'freehand' | 'catppuccin' | 'carbon' | 'vercel' | 'ghosty' | 'custom';
 
 export interface ThemeConfig {
   type: ThemeType;
@@ -31,9 +31,9 @@ export interface Vault {
   id: string;
   name: string;
   description: string;
-  createdAt: string;
-  icon?: string;
-  isExternal?: boolean;
+  createdMs: number;
+  /** The folder on disk. */
+  dir: string;
 }
 
 export interface UserProfile {
@@ -42,20 +42,21 @@ export interface UserProfile {
 }
 
 export interface Note {
+  /** `vaultId:path`, unique across vaults. */
   id: string;
   vaultId: string;
+  /** Path inside the vault, with the `.md`. */
+  path: string;
   title: string;
+  /** The whole file, front matter included. */
   content: string;
   date: string;
-  updatedAt?: string; // ISO string
+  createdMs: number;
+  updatedAt: string; // ISO string
   tags: string[];
   layoutType: 'editorial' | 'minimal';
-  links: string[]; // IDs of other notes
-  archived?: boolean;
-  shared?: boolean;
-  noteType?: 'note' | 'drawing';
-  linkedNoteId?: string | null;
-  cover?: string; // URL for cover photo
+  archived: boolean;
+  noteType: 'note' | 'drawing';
 }
 
 export interface ToolbarAction {
@@ -83,19 +84,6 @@ export interface AISettingsConfig {
   geminiKey: string;
   openrouterKey: string;
   ollamaUrl: string;
-}
-
-export interface StorageSettings {
-  mode: 'local' | 'icloud' | 'git' | 'manual';
-  autoSync: boolean;
-  backupInterval: 'off' | 'hourly' | 'daily';
-  storagePath: string;
-}
-
-export interface NotificationSettings {
-  enabled: boolean;
-  sounds: boolean;
-  permission: 'default' | 'granted' | 'denied' | 'unsupported';
 }
 
 export const INITIAL_PLUGINS: Plugin[] = [
@@ -179,6 +167,15 @@ export const INITIAL_PLUGINS: Plugin[] = [
     downloads: '4.2M', 
     active: true,
     category: 'Tech'
+  },
+  {
+    id: 'tasks',
+    name: 'Tasks',
+    description: 'Collect and complete checkbox tasks from your notes.',
+    author: 'Obsidian Community',
+    downloads: 'Built in',
+    active: true,
+    category: 'Editor'
   },
   { 
     id: 'kanban', 

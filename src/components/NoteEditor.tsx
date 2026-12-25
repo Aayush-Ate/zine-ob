@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Note, Plugin } from '../lib/types';
 import SimpleMDE from "react-simplemde-editor";
 import "easymde/dist/easymde.min.css";
+import "font-awesome/css/font-awesome.min.css";
+import "codemirror/keymap/vim";
 import { ChevronDown, ChevronUp, Palette, Layout, X } from 'lucide-react';
+import { setField } from '../lib/frontmatter';
 import { getPluginToolbarActions } from '../lib/pluginFeatures';
 
 interface NoteEditorProps {
@@ -24,10 +27,16 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, onUpdate, plugins 
     const t = window.setTimeout(() => {
       try {
         cm?.focus();
+        cm?.setCursor(0, 0);
+        cm?.scrollTo(0, 0);
       } catch {}
     }, 0);
     return () => window.clearTimeout(t);
   }, [mdeInstance, note.id]);
+
+  useEffect(() => {
+    mdeInstance?.codemirror.setOption('keyMap', isVimEnabled ? 'vim' : 'default');
+  }, [mdeInstance, isVimEnabled]);
 
   // The preview sanitises note HTML, and Tailwind never compiles classes that
   // only exist inside note text — so these are plain classes from index.css.
@@ -67,9 +76,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, onUpdate, plugins 
     const baseToolbar = [
       "bold", "italic", "heading", "|",
       "quote", "unordered-list", "ordered-list", "|",
-      "link", "image", "table", "|",
-      "preview", "side-by-side", "fullscreen", "|",
-      "guide"
+      "link", "image", "table",
     ];
 
     // Add plugin toolbar actions
@@ -104,19 +111,19 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, onUpdate, plugins 
     }
 
     return baseToolbar;
-  }, [isVimEnabled, plugins]);
+  }, [plugins]);
 
   const options = useMemo(() => {
     return {
       autofocus: true,
+      autoDownloadFontAwesome: false,
       spellChecker: false,
       status: false,
       minHeight: "0",
-      placeholder: "Start writing your zine...",
-      vimMode: isVimEnabled,
+      placeholder: "Start writing…",
       toolbar: toolbarItems,
     };
-  }, [isVimEnabled, toolbarItems]);
+  }, [toolbarItems]);
 
   return (
     <div className="flex flex-col h-full bg-paper overflow-hidden relative">
@@ -131,6 +138,8 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, onUpdate, plugins 
         }}
       >
         <SimpleMDE
+          // A fresh editor per note, or undo would bring back the last note's text.
+          key={note.id}
           value={note.content}
           onChange={(value) => onUpdate({ ...note, content: value })}
           options={options as any}
@@ -144,7 +153,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, onUpdate, plugins 
           <button
             type="button"
             onClick={() => setIsToolbarOpen(!isToolbarOpen)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted transition-colors hover:bg-paper hover:text-ink"
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-[11px] font-bold text-muted transition-colors hover:bg-paper hover:text-ink"
             title={isToolbarOpen ? "Hide toolbar" : "Show toolbar"}
           >
             {isToolbarOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
@@ -155,7 +164,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, onUpdate, plugins 
             <button
               type="button"
               onClick={() => setIsColorPickerOpen(!isColorPickerOpen)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${isColorPickerOpen ? 'border-accent bg-accent text-white' : 'border-line text-muted hover:bg-paper hover:text-ink'}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${isColorPickerOpen ? 'border-accent bg-accent text-white' : 'border-line text-muted hover:bg-paper hover:text-ink'}`}
               title="Text highlight and underline"
             >
               <Palette size={13} /> Style
@@ -179,34 +188,27 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, onUpdate, plugins 
           </div>
 
           <div className="mx-1 h-4 w-px bg-line" />
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Layout</span>
+          <span className="text-[11px] font-bold text-muted">Layout</span>
           <div className="flex gap-1">
             {(['editorial', 'minimal'] as const).map((type) => (
               <button
                 key={type}
-                onClick={() => onUpdate({ ...note, layoutType: type })}
-                className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all flex items-center gap-2 ${
+                onClick={() => onUpdate({ ...note, content: setField(note.content, 'layoutType', type) })}
+                className={`min-h-[32px] px-3 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-2 ${
                   note.layoutType === type 
-                    ? 'bg-accent text-bg shadow-md scale-105' 
+                    ? 'bg-accent text-white' 
                     : 'text-muted hover:bg-ink/5 hover:text-ink'
                 }`}
               >
                 <Layout size={12} />
-                {type}
+                <span className="capitalize">{type}</span>
               </button>
             ))}
           </div>
         </div>
         
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Date</span>
-            <span className="text-[10px] font-mono text-ink">{note.date}</span>
-          </div>
-          <div className="w-px h-4 bg-line" />
-          <div className="text-[10px] font-mono text-muted">
-            {note.content.length} chars // {note.content.split('\n').length} lines
-          </div>
+        <div className="text-[10px] font-mono text-muted">
+          {note.content.length} chars // {note.content.split('\n').length} lines
         </div>
       </div>
     </div>

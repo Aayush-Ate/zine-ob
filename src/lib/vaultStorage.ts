@@ -1,207 +1,116 @@
-// Local storage implementation for Electron app (no backend server needed)
+import { invoke } from "@tauri-apps/api/core";
 import type { Note, Vault } from "./types";
+import { readField, splitFrontmatter } from "./frontmatter";
 
-const STORAGE_KEYS = {
-  VAULTS: 'zine_vaults',
-  NOTES: 'zine_notes',
-};
-
-function electronInvoke<T>(channel: string, ...args: unknown[]): Promise<T> | null {
-  const invoke = typeof window !== 'undefined' ? (window as any).electron?.invoke : undefined;
-  return typeof invoke === 'function' ? invoke(channel, ...args) : null;
+export interface VaultFile {
+  vaultId: string;
+  path: string;
+  content: string;
+  createdMs: number;
+  updatedMs: number;
+  rev: string;
 }
 
-// Generate ID
-function generateId(): string {
-  const rand = Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 10);
-  return `id-${Date.now().toString(36)}-${rand}`;
+interface Listing {
+  files: VaultFile[];
+  attachments: { vaultId: string; path: string }[];
+  problems: string[];
 }
 
-// Get vaults from localStorage
-export async function listVaults(): Promise<Vault[]> {
-  const ipc = electronInvoke<{ vaults: Vault[] }>('vault:list-vaults');
-  if (ipc) {
-    const data = await ipc;
-    return data.vaults;
-  }
+/** What is on disk for each note: the revision a save must be based on. */
+const known = new Map<string, { file: Pick<VaultFile, "vaultId" | "path">; rev: string; crlf: boolean }>();
+/** Writes to one note run in order, so an old save never lands after a new one. */
+const queues = new Map<string, Promise<unknown>>();
 
-  const data = localStorage.getItem(STORAGE_KEYS.VAULTS);
-  return data ? JSON.parse(data) : [];
-}
+export const noteId = (file: Pick<VaultFile, "vaultId" | "path">) => `${file.vaultId}:${file.path}`;
+export const fileText = (file: VaultFile) => file.content.replace(/\r\n/g, "\n");
 
-// Get notes from localStorage
-export async function listVaultNotes(): Promise<Note[]> {
-  const ipc = electronInvoke<{ notes: Note[] }>('vault:list-notes');
-  if (ipc) {
-    const data = await ipc;
-    const diskNotes = data.notes;
-    const legacyRaw = localStorage.getItem(STORAGE_KEYS.NOTES);
-    const legacyNotes = legacyRaw ? JSON.parse(legacyRaw) as Note[] : [];
-    const diskIds = new Set(diskNotes.map((note) => note.id));
-    const toMigrate = Array.isArray(legacyNotes)
-      ? legacyNotes.filter((note) => note?.id && !diskIds.has(note.id))
-      : [];
+const longDate = (ms: number) =>
+  new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
-    if (toMigrate.length) {
-      const migrated = await Promise.all(
-        toMigrate.map((note) =>
-          electronInvoke<{ note: Note }>('note:save', note)?.then((result) => result.note),
-        ),
-      );
-      return [...diskNotes, ...migrated.filter(Boolean) as Note[]];
-    }
-
-    return diskNotes;
-  }
-
-  const data = localStorage.getItem(STORAGE_KEYS.NOTES);
-  return data ? JSON.parse(data) : [];
-}
-
-// Create a new vault
-export async function createVault(payload: { name: string; description?: string }): Promise<Vault> {
-  const ipc = electronInvoke<{ vault: Vault }>('vault:create', payload);
-  if (ipc) {
-    const data = await ipc;
-    return data.vault;
-  }
-
-  const vaults = await listVaults();
-  const newVault: Vault = {
-    id: generateId(),
-    name: payload.name,
-    description: payload.description || '',
-    createdAt: new Date().toISOString(),
+/** The parts of a note that come from its text, so edits to the header show at once. */
+export function describe(content: string, path: string, createdMs: number) {
+  const { yaml } = splitFrontmatter(content);
+  const field = (key: string) => (yaml ? readField(yaml, key) : undefined);
+  const text = (key: string) => (typeof field(key) === "string" ? (field(key) as string) : undefined);
+  const tags = field("tags");
+  const written = Date.parse(text("date") ?? text("created") ?? "");
+  // Notes from the first zine-ob are named by id and keep their title in the header.
+  const title = field("vaultId") !== undefined ? text("title") : undefined;
+  return {
+    title: title || path.split("/").pop()!.replace(/\.md$/i, ""),
+    tags: (typeof tags === "string" ? tags.split(/[,\s]+/) : (tags ?? [])).map((tag) => tag.replace(/^#/, "")).filter(Boolean),
+    date: longDate(Number.isNaN(written) ? createdMs : written),
+    layoutType: text("layoutType") === "editorial" ? ("editorial" as const) : ("minimal" as const),
+    archived: text("archived") === "true",
+    noteType: text("noteType") === "drawing" ? ("drawing" as const) : ("note" as const),
   };
-  vaults.push(newVault);
-  localStorage.setItem(STORAGE_KEYS.VAULTS, JSON.stringify(vaults));
-  return newVault;
 }
 
-// Delete a vault
-export async function deleteVault(id: string): Promise<boolean> {
-  const ipc = electronInvoke<{ ok: boolean }>('vault:delete', id);
-  if (ipc) {
-    const data = await ipc;
-    return data.ok;
-  }
-
-  const vaults = await listVaults();
-  const filtered = vaults.filter(v => v.id !== id);
-  localStorage.setItem(STORAGE_KEYS.VAULTS, JSON.stringify(filtered));
-  return true;
+/** Accept a file as the current state of its note. */
+export function adopt(file: VaultFile): Note {
+  const id = noteId(file);
+  const content = fileText(file);
+  known.set(id, { file: { vaultId: file.vaultId, path: file.path }, rev: file.rev, crlf: file.content.includes("\r\n") });
+  return {
+    id,
+    vaultId: file.vaultId,
+    path: file.path,
+    content,
+    createdMs: file.createdMs,
+    updatedAt: new Date(file.updatedMs).toISOString(),
+    ...describe(content, file.path, file.createdMs),
+  };
 }
 
-// Rename a vault
-export async function renameVault(id: string, payload: { name: string; description?: string }): Promise<Vault> {
-  const ipc = electronInvoke<{ vault: Vault }>('vault:rename', { id, ...payload });
-  if (ipc) {
-    const data = await ipc;
-    return data.vault;
-  }
-
-  const vaults = await listVaults();
-  const vault = vaults.find(v => v.id === id);
-  if (!vault) throw new Error('Vault not found');
-  vault.name = payload.name;
-  vault.description = payload.description || vault.description;
-  localStorage.setItem(STORAGE_KEYS.VAULTS, JSON.stringify(vaults));
-  return vault;
+function enqueue<T>(id: string, work: () => Promise<T>): Promise<T> {
+  const run = (queues.get(id) ?? Promise.resolve()).catch(() => {}).then(work);
+  queues.set(id, run);
+  return run;
 }
 
-// Add existing vault (simulated - just creates a new one)
-export async function addExistingVault(payload: { folderPath: string; name?: string; description?: string }): Promise<Vault> {
-  const ipc = electronInvoke<{ vault: Vault }>('vault:add-existing', payload);
-  if (ipc) {
-    const data = await ipc;
-    return data.vault;
-  }
+export const listVaults = () => invoke<Vault[]>("list_vaults");
+export const listFiles = () => invoke<Listing>("list_notes");
+export const createVault = (name: string, description: string) => invoke<Vault>("create_vault", { name, description });
+export const openVault = (dir: string, name = "", description = "") =>
+  invoke<Vault>("open_vault", { dir, name, description });
+export const renameVault = (id: string, name: string) => invoke<Vault>("rename_vault", { id, name });
+export const closeVault = (id: string) => invoke<void>("close_vault", { id });
 
-  return createVault({
-    name: payload.name || 'Imported Vault',
-    description: payload.description || `From: ${payload.folderPath}`,
-  });
+export async function createVaultNote(vaultId: string, title: string, content = ""): Promise<Note> {
+  return adopt(await invoke<VaultFile>("create_note", { vaultId, title, content }));
 }
 
-// Import files as vault
-export async function importVaultFromFiles(payload: { name?: string; description?: string; files: Array<{ path: string; content: string }> }): Promise<Vault> {
-  const ipc = electronInvoke<{ vault: Vault }>('vault:import-files', payload);
-  if (ipc) {
-    const data = await ipc;
-    return data.vault;
-  }
-
-  const vault = await createVault({
-    name: payload.name || 'Imported Vault',
-    description: payload.description || `${payload.files.length} files imported`,
-  });
-
-  // Create notes from files
-  for (const file of payload.files) {
-    await createVaultNote({
-      vaultId: vault.id,
-      title: file.path.split('/').pop() || 'Untitled',
-      content: file.content,
+/**
+ * Write a note. If another app changed the file first, that version is returned
+ * with the name of the copy holding ours; saves stay blocked until it is adopted.
+ */
+export function saveVaultNote(note: Note): Promise<{ file: VaultFile; conflict: string | null }> {
+  return enqueue(note.id, async () => {
+    const entry = known.get(note.id);
+    if (!entry) throw new Error(`"${note.title}" is no longer in this vault.`);
+    const content = entry.crlf ? note.content.replace(/\n/g, "\r\n") : note.content;
+    const saved = await invoke<{ file: VaultFile; conflict: string | null }>("save_note", {
+      ...entry.file,
+      content,
+      rev: entry.rev,
     });
-  }
-
-  return vault;
+    entry.rev = saved.conflict ? "stale" : saved.file.rev;
+    return saved;
+  });
 }
 
-// Create a note
-export async function createVaultNote(partial?: Partial<Note>): Promise<Note> {
-  const ipc = electronInvoke<{ note: Note }>('note:create', partial ?? {});
-  if (ipc) {
-    const data = await ipc;
-    return data.note;
-  }
-
-  const notes = await listVaultNotes();
-  const newNote: Note = {
-    id: generateId(),
-    vaultId: partial?.vaultId || 'default',
-    title: partial?.title || 'Untitled',
-    content: partial?.content || '',
-    date: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    tags: partial?.tags || [],
-    layoutType: partial?.layoutType || 'editorial',
-    links: partial?.links || [],
-  };
-  notes.push(newNote);
-  localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
-  return newNote;
+export function renameVaultNote(note: Note, title: string): Promise<Note> {
+  return enqueue(note.id, async () => {
+    const file = await invoke<VaultFile>("rename_note", { vaultId: note.vaultId, path: note.path, title });
+    known.delete(note.id);
+    return adopt(file);
+  });
 }
 
-// Save a note
-export async function saveVaultNote(note: Note): Promise<Note> {
-  const ipc = electronInvoke<{ note: Note }>('note:save', note);
-  if (ipc) {
-    const data = await ipc;
-    return data.note;
-  }
-
-  const notes = await listVaultNotes();
-  const index = notes.findIndex(n => n.id === note.id);
-  if (index >= 0) {
-    notes[index] = { ...note, updatedAt: new Date().toISOString() };
-  } else {
-    notes.push({ ...note, updatedAt: new Date().toISOString() });
-  }
-  localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
-  return note;
-}
-
-// Delete a note
-export async function deleteVaultNote(id: string, vaultId?: string): Promise<boolean> {
-  const ipc = electronInvoke<{ ok: boolean }>('note:delete', { id, vaultId });
-  if (ipc) {
-    const data = await ipc;
-    return data.ok;
-  }
-
-  const notes = await listVaultNotes();
-  const filtered = notes.filter(n => n.id !== id);
-  localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(filtered));
-  return true;
+export function trashVaultNote(note: Note): Promise<void> {
+  return enqueue(note.id, async () => {
+    await invoke("trash_note", { vaultId: note.vaultId, path: note.path });
+    known.delete(note.id);
+  });
 }

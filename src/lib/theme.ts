@@ -26,14 +26,33 @@ function parseColor(value: string): [number, number, number] | null {
   return null;
 }
 
-function isDarkColor(value: string) {
-  const rgb = parseColor(value);
-  if (!rgb) return false;
+function luminance(rgb: number[]) {
   const [r, g, b] = rgb.map((channel) => {
     const ratio = channel / 255;
     return ratio <= 0.03928 ? ratio / 12.92 : ((ratio + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function isDarkColor(value: string) {
+  const rgb = parseColor(value);
+  return rgb ? luminance(rgb) < 0.4 : false;
+}
+
+/** The chosen colour, shaded only as far as WCAG AA needs against `background`. */
+export function readable(colour: string, background: string) {
+  const from = parseColor(colour);
+  const behind = parseColor(background);
+  if (!from || !behind) return colour;
+  const base = luminance(behind);
+  const target = base < 0.18 ? 255 : 0;
+  let rgb: number[] = from;
+  for (let step = 1; step <= 20; step++) {
+    const own = luminance(rgb);
+    if ((Math.max(own, base) + 0.05) / (Math.min(own, base) + 0.05) >= 4.5) break;
+    rgb = from.map((channel) => Math.round(channel + ((target - channel) * step) / 20));
+  }
+  return `#${rgb.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /**
