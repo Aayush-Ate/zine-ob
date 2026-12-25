@@ -1,8 +1,8 @@
 # Zine
 
-A local-first Markdown notes app for macOS. It opens ordinary folders of `.md` files where they are, so the same vault works in Obsidian and Zine.
+A local-first Markdown notes app for macOS, built in Rust with Tauri. The native shell is Rust; the interface is React and TypeScript. It opens ordinary folders of `.md` files where they are, so the same vault works in Obsidian and Zine.
 
-I built the first version myself about a year ago as an Electron app. That build was around 1 GB. This version is a rewrite in Rust with Tauri, made with AI assistance, and the DMG is about 7 MB.
+I built the first version myself about a year ago in Electron, around 1 GB, then used AI to rebuild it in Rust with Tauri. The DMG is now about 7 MB.
 
 ## What it does
 

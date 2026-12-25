@@ -2,7 +2,7 @@
  * Notion/Obsidian-style micro sound effects, synthesized with WebAudio so the
  * app ships zero audio assets. Every effect is a short stacked-oscillator blip
  * through a gentle gain envelope, capped volume, and a shared AudioContext
- * created lazily after user gesture (Electron renderer qualifies).
+ * created lazily after user gesture (the Tauri webview qualifies).
  */
 
 let ctx: AudioContext | null = null;

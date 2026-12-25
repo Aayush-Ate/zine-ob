@@ -1989,10 +1989,9 @@ export default function App() {
                 </h2>
 
                 <p className="text-muted leading-relaxed mb-4">
-                  I built the first version myself about a year ago as an
-                  Electron app, around 1 GB. This version is a rewrite in Rust
-                  with Tauri, made with AI assistance, and the installer is
-                  about 7 MB.
+                  Zine is built in Rust with Tauri. I built the first version
+                  myself about a year ago in Electron, around 1 GB, then used
+                  AI to rebuild it. The installer is now about 7 MB.
                 </p>
 
                 <p className="text-muted leading-relaxed mb-6">
